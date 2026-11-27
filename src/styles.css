@@ -1456,3 +1456,35 @@ a.att-open { cursor: pointer; text-decoration: none; }
 .cf-mcp-howto ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; color: var(--muted-foreground); line-height: 1.5; }
 .cf-mcp-howto ol strong { color: var(--foreground); font-weight: 600; }
 .cf-mcp-howto kbd { padding: 0 5px; border-radius: 4px; font-family: var(--font-mono); font-size: 11.5px; color: var(--foreground); background: var(--fill-selected); }
+
+/* Tables in the chat (DataTable): Markdown tables of the replies and CSV previews. Tokens only. */
+.dt { display: flex; flex-direction: column; min-width: 0; max-width: 100%; margin: 4px 0 10px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); overflow: hidden; }
+.msg-text .dt:last-child { margin-bottom: 0; }
+.dt-md { width: fit-content; }
+.dt-scroll { overflow: auto; max-height: 420px; overscroll-behavior: contain; }
+.dt-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.dt-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 12.5px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.dt-table th, .dt-table td { padding: 6px 12px; text-align: left; vertical-align: top; max-width: 28em; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid var(--border-subtle); }
+.dt-table th + th, .dt-table td + td { border-left: 1px solid var(--border-subtle); }
+.dt-table th { position: sticky; top: 0; z-index: 1; font-weight: 600; color: var(--foreground); background: var(--card); box-shadow: inset 0 -1px 0 var(--border); white-space: nowrap; }
+.dt-table td { color: var(--fg-80); }
+.dt-table td.num, .dt-table th.num { white-space: nowrap; }
+.dt-table tbody tr:nth-child(even) td { background: rgba(var(--fg-rgb), 0.025); }
+.dt-table tbody tr:hover td { background: var(--fill-hover); }
+.dt-table tbody tr:last-child td { border-bottom: 0; }
+.dt-table code { font-size: 11.5px; }
+.dt-bar { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 6px 5px 12px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted-foreground); }
+.dt-caption { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dt-btn { display: inline-flex; align-items: center; gap: 5px; flex: none; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; color: var(--muted-foreground); border: 1px solid var(--ghost-border); background: var(--ghost-bg); white-space: nowrap; transition: all 150ms var(--ease); }
+.dt-btn:hover { color: var(--foreground); background: var(--fill-hover); }
+/* CSV attachment preview, under the user's message */
+.csv-preview { display: flex; flex-direction: column; gap: 6px; width: min(100%, 860px); min-width: 0; }
+.csv-preview .dt { margin: 0; }
+.csv-head { display: flex; align-items: center; gap: 8px; min-width: 0; justify-content: flex-end; font-size: 12px; color: var(--muted-foreground); }
+.csv-icon { display: inline-flex; color: var(--muted-foreground); }
+.csv-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--foreground); font-weight: 500; text-decoration: none; }
+.csv-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+.csv-size { flex: none; }
+.csv-status { display: flex; align-items: center; gap: 6px; align-self: flex-end; padding: 8px 12px; border-radius: 10px; font-size: 12px; color: var(--muted-foreground); background: var(--card); box-shadow: inset 0 0 0 1px var(--border); }
+.csv-status.error { color: var(--danger-fg); }
+.att-size { color: var(--muted-foreground); font-size: 11px; }

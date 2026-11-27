@@ -7,6 +7,9 @@ import { AttachmentChip, Lightbox } from './Attachments.jsx';
 import MissionStrip from './MissionStrip.jsx';
 import TakenPill from './TakenPill.jsx';
 import { safeHref, trimUrl, isPath } from '../links.js';
+import { CSV, isTableStart, parseTable, plainCell } from '../csv.js';
+import DataTable from './DataTable.jsx';
+import CsvPreview from './CsvPreview.jsx';
 
 const ICONS = { folder: LuFolder, 'folder-plus': LuFolderPlus, play: LuPlay, layers: LuLayers, eye: LuEye, send: LuSend, archive: LuArchive, brain: LuBrain, search: LuSearch, globe: LuGlobe, tool: LuWrench, users: LuUsers, bot: LuBot, image: LuImage, clock: LuClock };
 const SUGGESTIONS = [
@@ -45,15 +48,32 @@ function inline(text) {
   return parts;
 }
 
-function Markdown({ text }) {
-  const blocks = text.split(/\n{2,}/);
-  return blocks.map((b, i) => {
+function paragraphs(text, key) {
+  return text.split(/\n{2,}/).filter((b) => b.trim()).map((b, i) => {
     const lines = b.split('\n');
     if (lines.every((l) => /^\s*([-*•]|\d+\.)\s+/.test(l))) {
-      return <ul key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*([-*•]|\d+\.)\s+/, ''))}</li>)}</ul>;
+      return <ul key={`${key}.${i}`}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*([-*•]|\d+\.)\s+/, ''))}</li>)}</ul>;
     }
-    return <p key={i}>{lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inline(l.replace(/^#+\s*/, ''))}</Fragment>)}</p>;
+    return <p key={`${key}.${i}`}>{lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inline(l.replace(/^#+\s*/, ''))}</Fragment>)}</p>;
   });
+}
+const renderCell = (c) => inline(c);
+
+// Markdown of a reply; a table (header line, |---| line, rows) becomes the chat's table.
+function Markdown({ text, name }) {
+  const lines = text.split('\n');
+  const out = [];
+  let from = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (!isTableStart(lines, i)) continue;
+    if (i > from) out.push(...paragraphs(lines.slice(from, i).join('\n'), out.length));
+    const t = parseTable(lines, i);
+    out.push(<DataTable key={`t${i}`} header={t.header} rows={t.rows} align={t.align} render={renderCell} plain={plainCell} name={name} className="dt-md" />);
+    from = t.end;
+    i = t.end - 1;
+  }
+  if (from < lines.length) out.push(...paragraphs(lines.slice(from).join('\n'), out.length));
+  return out;
 }
 
 // "[Supersept] La session « X » (id …) vient de terminer. …" → "Session « X » terminée"
@@ -368,7 +388,7 @@ export default function AgentChat({ agent, go }) {
               </div>
             )}
             <div className="chat-input-row">
-              <button className="chat-attach" title="Ajouter une image, un fichier Markdown ou une archive zip (ou colle-le, ou glisse-le ici)" onClick={() => fileInput.current.click()}><LuImagePlus size={16} /></button>
+              <button className="chat-attach" title="Ajouter une image, un CSV, un fichier Markdown ou une archive zip (ou colle-le, ou glisse-le ici)" onClick={() => fileInput.current.click()}><LuImagePlus size={16} /></button>
               <input ref={fileInput} type="file" accept={ATTACH_ACCEPT} multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
               <textarea ref={input} rows={1} value={text} placeholder={`Écris à ${agent.label}…`} onChange={(e) => setText(e.target.value)}
                 onPaste={(e) => { if (attachableFiles(e.clipboardData.files).length) { e.preventDefault(); upload(e.clipboardData.files); } }}
@@ -384,7 +404,7 @@ export default function AgentChat({ agent, go }) {
         </div>
       </div>
       {viewing && <Lightbox file={viewing} onClose={() => setViewingFile(null)} />}
-      {dragging && <div className="chat-drop">Dépose ton image ou ton fichier Markdown pour l'envoyer à {agent.label}</div>}
+      {dragging && <div className="chat-drop">Dépose ton image, ton CSV ou ton fichier Markdown pour l'envoyer à {agent.label}</div>}
     </div>
   );
 }
@@ -394,11 +414,12 @@ function Message({ m, agent, go, onOpen }) {
     return (
       <div className={`msg user ${m.meta?.from ? 'delegated' : ''}`}>
         {m.meta?.from && <span className="msg-from">de {m.meta.fromLabel}</span>}
-        {m.meta?.images?.length > 0 && (
+        {m.meta?.images?.some((i) => !CSV.test(i.name || '')) && (
           <div className="msg-images">
-            {m.meta.images.map((i) => <AttachmentChip key={i.path} file={i} onOpen={onOpen} />)}
+            {m.meta.images.filter((i) => !CSV.test(i.name || '')).map((i) => <AttachmentChip key={i.path} file={i} onOpen={onOpen} />)}
           </div>
         )}
+        {m.meta?.images?.filter((i) => CSV.test(i.name || '')).map((i) => <CsvPreview key={i.path} file={i} />)}
         {m.text && <div className="msg-bubble">{m.text}</div>}
       </div>
     );
@@ -419,7 +440,7 @@ function Message({ m, agent, go, onOpen }) {
   return (
     <div className="msg agent">
       <BotAvatar spec={agent.avatar} seed={agent.slug} size={24} className="msg-bot" />
-      <div className="msg-text"><Markdown text={m.text || ''} /></div>
+      <div className="msg-text"><Markdown text={m.text || ''} name={`${agent.slug}-tableau`} /></div>
     </div>
   );
 }

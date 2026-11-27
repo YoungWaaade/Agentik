@@ -1,3 +1,5 @@
+import { CSV, CSV_TYPES, CSV_MAX } from './csv.js';
+
 async function req(method, url, body) {
   const res = await fetch(url, {
     method,
@@ -38,10 +40,14 @@ export const STATUS = {
 
 // Upload a file to ~/.claude-hub/attachments; returns { path, name, size }.
 export async function uploadFile(f) {
-  if (f.size > 10 * 1024 * 1024) throw new Error(`${f.name || 'Le fichier'} dépasse 10 Mo`);
+  const csv = isCsvFile(f);
+  if (csv && f.size > CSV_MAX) throw new Error(`${f.name} fait ${(f.size / 1024 / 1024).toFixed(0)} Mo : un CSV peut faire 50 Mo au plus. Découpe-le ou filtre-le avant de l'envoyer.`);
+  if (!csv && f.size > 10 * 1024 * 1024) throw new Error(`${f.name || 'Le fichier'} dépasse 10 Mo`);
   let name = f.name || `image-${Date.now()}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`;
   // A zip typed as such but without the extension still has to be served and described as a zip.
   if (/^application\/(x-)?zip(-compressed)?$/.test(f.type || '') && !/\.zip$/i.test(name)) name = `${name.replace(/\.[^.]*$/, '') || 'archive'}.zip`;
+  // Same for a CSV/TSV typed as such (Excel's application/vnd.ms-excel included) without its extension.
+  if (csv && !CSV.test(name)) name = `${name.replace(/\.[^.]*$/, '') || 'tableau'}.${f.type === 'text/tab-separated-values' ? 'tsv' : 'csv'}`;
   const res = await fetch(`/api/attachments?name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "l'envoi du fichier a échoué");
@@ -52,11 +58,19 @@ export const attachmentUrl = (p) => {
   const [id, name] = String(p).split('/').slice(-2);
   return `/api/attachments/${encodeURIComponent(id)}/${encodeURIComponent(name)}`;
 };
-// Files the chat accepts: images, Markdown (type text/markdown, text/x-markdown or empty depending on the
+// Files the chat accepts: images, CSV/TSV (see isCsvFile), Markdown (type text/markdown, text/x-markdown or empty depending on the
 // browser) and zip archives (application/zip, application/x-zip-compressed or empty: then by extension).
 export const MARKDOWN = /\.(md|markdown)$/i;
 export const ZIP = /\.zip$/i;
 const ZIP_TYPES = ['application/zip', 'application/x-zip-compressed'];
-export const ATTACH_ACCEPT = 'image/*,.md,.markdown,text/markdown,text/x-markdown,.zip,application/zip,application/x-zip-compressed';
+export const ATTACH_ACCEPT = 'image/*,.md,.markdown,text/markdown,text/x-markdown,.zip,application/zip,application/x-zip-compressed,.csv,.tsv,text/csv,text/tab-separated-values';
+// CSV/TSV: text/csv, text/tab-separated-values, application/vnd.ms-excel (Windows with Excel) or empty,
+// then by extension. application/vnd.ms-excel alone is also an .xls: only taken with a .csv/.tsv name.
+export const isCsvFile = (f) => {
+  const t = f.type || '';
+  if (CSV.test(f.name || '')) return !t || t === 'application/octet-stream' || t.startsWith('text/') || CSV_TYPES.includes(t);
+  return t === 'text/csv' || t === 'text/tab-separated-values';
+};
 export const attachableFiles = (list) => [...(list || [])].filter((f) => f.type?.startsWith('image/') || /^text\/(x-)?markdown$/.test(f.type || '') || MARKDOWN.test(f.name || '')
-  || ZIP_TYPES.includes(f.type || '') || (ZIP.test(f.name || '') && (!f.type || f.type === 'application/octet-stream' || ZIP_TYPES.includes(f.type))));
+  || ZIP_TYPES.includes(f.type || '') || (ZIP.test(f.name || '') && (!f.type || f.type === 'application/octet-stream' || ZIP_TYPES.includes(f.type)))
+  || isCsvFile(f));

@@ -27,6 +27,8 @@ import * as integrations from './integrations.js';
 import { isRAS } from '../src/ras.js';
 import { addDirAsked, isFolderTrustAsked, squashScreen } from './trust.js';
 import { trustDirs } from './claude-config.js';
+import { isCsvName, saveCsvMeta, readCsvMeta, publicMeta } from './csv-attach.js';
+import { CSV_MAX } from '../src/csv.js';
 
 const PORT = Number(process.env.PORT || 4317);
 const HOST = '127.0.0.1';
@@ -951,15 +953,17 @@ app.patch('/api/agents/:slug/conversations/:n', wrap(async (req, res) => {
   updateConversation(req.params.slug, Number(req.params.n), req.body);
   res.json({ ok: true });
 }));
-// Images, Markdown files and zip archives attached in the chat: only files saved by /api/attachments.
+// Images, Markdown, CSV/TSV files and zip archives attached in the chat: only files saved by /api/attachments.
+// A CSV brings its analysis (rows, columns, separator, encoding, UTF-8 copy) made at upload.
 const attachmentList = (list) => (Array.isArray(list) ? list : []).slice(0, 8).map((a) => {
   const file = path.resolve(String(a.path || ''));
   if (!file.startsWith(path.join(HUB_DIR, 'attachments') + path.sep) || !fs.existsSync(file)) throw new Error('pièce jointe introuvable');
-  return { path: file, name: path.basename(file) };
+  const csv = readCsvMeta(file);
+  return csv ? { path: file, name: path.basename(file), csv } : { path: file, name: path.basename(file) };
 });
 app.post('/api/agents/:slug/chat', wrap(async (req, res) => {
   const images = attachmentList(req.body.images);
-  const text = String(req.body.text || '').trim() || (images.length ? (images.every((i) => /\.zip$/i.test(i.name)) ? 'Regarde cette archive.' : images.every((i) => /\.(md|markdown|zip)$/i.test(i.name)) ? 'Lis ce fichier.' : 'Regarde cette image.') : '');
+  const text = String(req.body.text || '').trim() || (images.length ? (images.every((i) => /\.zip$/i.test(i.name)) ? 'Regarde cette archive.' : images.every((i) => /\.(md|markdown|zip|csv|tsv)$/i.test(i.name)) ? 'Lis ce fichier.' : 'Regarde cette image.') : '');
   if (!text) throw new Error('message vide');
   const from = req.get('X-Supersept-Agent') || null;
   const sender = from && getAgent(from) ? from : null;
@@ -1157,13 +1161,27 @@ app.get('/api/prompts', (req, res) => {
 });
 
 // Attachments are saved on disk and handed to Claude as paths it reads (an @file would paste images in base64).
-app.post('/api/attachments', express.raw({ type: '*/*', limit: '10mb' }), (req, res) => {
-  const name = path.basename(String(req.query.name || 'fichier')).replace(/[^\w.-]/g, '_') || 'fichier';
+// CSV/TSV files may weigh up to CSV_MAX (50 Mo), everything else 10 Mo.
+const ATTACH_MAX = 10 * 1024 * 1024;
+const rawAttachment = express.raw({ type: '*/*', limit: CSV_MAX });
+app.post('/api/attachments', (req, res, next) => {
+  const name = path.basename(String(req.query.name || 'fichier'));
+  const max = isCsvName(name) ? CSV_MAX : ATTACH_MAX;
+  if (Number(req.get('content-length')) > max) return res.status(413).json({ error: `${name} dépasse ${max / 1024 / 1024} Mo` });
+  rawAttachment(req, res, (err) => {
+    if (err) return res.status(err.status || 400).json({ error: err.type === 'entity.too.large' ? `${name} dépasse ${max / 1024 / 1024} Mo` : "l'envoi du fichier a échoué" });
+    if (!Buffer.isBuffer(req.body) || req.body.length > max) return res.status(413).json({ error: `${name} dépasse ${max / 1024 / 1024} Mo` });
+    next();
+  });
+}, (req, res) => {
+  const name = path.basename(String(req.query.name || 'fichier')).replace(/[^\w.-]/g, '_').replace(/^\.+/, '') || 'fichier';
   const dir = path.join(HUB_DIR, 'attachments', uid());
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, name);
   fs.writeFileSync(file, req.body);
-  res.json({ path: file, name, size: req.body.length });
+  let csv;
+  if (isCsvName(name)) { try { csv = publicMeta(saveCsvMeta(file, req.body)); } catch (e) { console.error('csv', e.message); } }
+  res.json(csv ? { path: file, name, size: req.body.length, csv } : { path: file, name, size: req.body.length });
 });
 
 app.get('/api/attachments/:id/:name', (req, res) => {
@@ -1176,6 +1194,8 @@ app.get('/api/attachments/:id/:name', (req, res) => {
   if (/\.svg$/i.test(file)) res.type('image/svg+xml');
   // Markdown is shown as plain text, never rendered or downloaded under a guessed type.
   else if (/\.(md|markdown)$/i.test(file)) res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  // CSV/TSV too, in the encoding found at upload (Excel FR writes windows-1252).
+  else if (isCsvName(file)) { const m = readCsvMeta(file); res.setHeader('Content-Type', `text/plain; charset=${m?.encoding || 'utf-8'}`); }
   // A zip archive is only ever downloaded, never opened by the browser.
   else if (/\.zip$/i.test(file)) { res.setHeader('Content-Type', 'application/zip'); res.attachment(path.basename(file)); }
   // HUB_DIR sits in ~/.claude-hub: send refuses any path with a dot segment unless told otherwise.

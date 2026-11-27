@@ -12,6 +12,8 @@ import { getAgent, listAgents, saveAgent, deleteAgent, slugify, AGENTS_DIR } fro
 import { leadSettings, unnamedLeadPrompt, renamed, complete } from './onboarding.js';
 import * as relay from './relay.js';
 import { isRAS } from '../src/ras.js';
+import { delimiterName } from '../src/csv.js';
+import { publicMeta } from './csv-attach.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cli.mjs');
 // Each conversation runs on its own, so several can work in parallel. Keyed by "agent:conversation".
@@ -337,7 +339,7 @@ function describeTool(name, input = {}) {
   switch (t) {
     case 'WebSearch': return { icon: 'search', label: `Cherche sur le web${q(input.query)}` };
     case 'WebFetch': return { icon: 'globe', label: 'Lit une page web' };
-    case 'Read': return String(input.file_path || '').includes(`${path.sep}attachments${path.sep}`) ? (/\.(md|markdown)$/i.test(input.file_path) ? { icon: 'eye', label: 'Lit la pièce jointe' } : { icon: 'image', label: "Regarde l'image" }) : { icon: 'eye', label: 'Lit un fichier' };
+    case 'Read': return String(input.file_path || '').includes(`${path.sep}attachments${path.sep}`) ? (/\.(md|markdown|csv|tsv)$/i.test(input.file_path) ? { icon: 'eye', label: 'Lit la pièce jointe' } : { icon: 'image', label: "Regarde l'image" }) : { icon: 'eye', label: 'Lit un fichier' };
     default: return { icon: 'tool', label: t.startsWith('mcp__') ? t.split('__').slice(1).join(' · ') : t };
   }
 }
@@ -375,7 +377,7 @@ export function sendToAgent(agent, text, { internal = false, from = null, fromCo
   if (!internal) db.prepare('UPDATE agent_convs SET manager = ?, manager_conv = ? WHERE agent = ? AND conversation = ?').run(sender ? sender.slug : null, sender ? fromConv : null, agent, conv);
   const meta = {};
   if (sender) Object.assign(meta, { from: sender.slug, fromLabel: sender.label });
-  if (images.length) meta.images = images.map((i) => ({ path: i.path, name: i.name }));
+  if (images.length) meta.images = images.map((i) => (i.csv ? { path: i.path, name: i.name, csv: publicMeta(i.csv) } : { path: i.path, name: i.name }));
   const shown = [internal ? 'system' : 'user', text, Object.keys(meta).length ? meta : null];
   if (!quiet) addMessage(agent, conv, ...shown);
   if (!st.open) ctx.broadcast({ type: 'chat-convs', agent });
@@ -398,8 +400,10 @@ const ZIP = /\.zip$/i;
 const sh = (p) => (/[^\w./-]/.test(p) ? `'${p.replace(/'/g, "'\\''")}'` : p);
 export function attachmentNote(files) {
   const zips = files.filter((f) => ZIP.test(f.name || f.path));
-  const others = files.filter((f) => !zips.includes(f));
+  const csvs = files.filter((f) => f.csv);
+  const others = files.filter((f) => !zips.includes(f) && !csvs.includes(f));
   let note = '';
+  for (const c of csvs) note += `\n\n${csvNote(c)}`;
   if (others.length) note += `\n\n[Fichiers joints, lis-les avec l'outil Read : ${others.map((i) => i.path).join(' , ')}]`;
   for (const z of zips) {
     note += `\n\n[Archive zip jointe : ${z.path}. C'est une archive zip : liste son contenu avec « unzip -l ${sh(z.path)} », `
@@ -409,6 +413,23 @@ export function attachmentNote(files) {
   }
   return note;
 }
+// A CSV/TSV: its shape (analysed at upload) so the agent knows how to read it, the UTF-8 copy when the
+// file is not UTF-8 (Read decodes UTF-8 only), and to read a big file in pieces.
+const CSV_BIG = 256 * 1024;
+const mo = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`);
+function csvNote({ path: p, csv: m }) {
+  const read = m.utf8 || p;
+  let note = `[Fichier CSV joint : ${p}. Séparateur : ${delimiterName(m.delimiter)} (« ${m.delimiter === '\t' ? '\\t' : m.delimiter} »), encodage ${m.encoding}, `
+    + `${m.rows.toLocaleString('fr-FR')} lignes en comptant l'en-tête, ${m.cols} colonnes, ${mo(m.size)}.`;
+  note += m.utf8 ? ` Il n'est pas en UTF-8 : lis plutôt sa copie convertie en UTF-8 avec l'outil Read : ${read} (mêmes lignes).` : ' Lis-le avec l\'outil Read.';
+  if (m.size > CSV_BIG || m.rows > 2000) {
+    note += ` Il est gros : ne le lis pas d'un coup, lis-le par morceaux avec Read (offset et limit, par ex. 1000 lignes à la fois, `
+      + `en commençant par les 50 premières pour voir les colonnes) et cherche des valeurs précises avec Grep sur ce chemin.`
+      + ` Un champ entre guillemets peut contenir des retours à la ligne : une ligne du fichier n'est pas toujours un enregistrement.`;
+  }
+  return `${note}]`;
+}
+
 // Read-only: unzip -l lists, unzip -p prints to stdout; neither writes anything.
 export const UNZIP_TOOLS = ['Bash(unzip -l:*)', 'Bash(unzip -p:*)'];
 
