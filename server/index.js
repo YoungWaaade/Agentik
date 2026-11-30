@@ -968,7 +968,7 @@ app.post('/api/agents/:slug/chat', wrap(async (req, res) => {
   const from = req.get('X-Supersept-Agent') || null;
   const sender = from && getAgent(from) ? from : null;
   const conversation = sender ? null : convNum(req.body.conversation);
-  const conv = sendToAgent(req.params.slug, text, { from: sender, fromConv: sender ? convNum(req.get('X-Supersept-Conv')) : null, conversation, images });
+  const conv = sendToAgent(req.params.slug, text, { from: sender, fromConv: sender ? convNum(req.get('X-Supersept-Conv')) : null, conversation, images, replyTo: Number(req.body.replyTo) || null });
   res.json({ ok: true, conversation: conv });
 }));
 // Scheduled tasks (Tâches tab, `agentik create-task / list-tasks / …`): the calling agent comes from the CLI headers.

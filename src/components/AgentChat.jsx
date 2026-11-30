@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { LuArrowUp, LuSquare, LuSettings2, LuFolder, LuFolderPlus, LuPlay, LuLayers, LuEye, LuSend, LuArchive, LuBrain, LuSearch, LuGlobe, LuWrench, LuCheck, LuX, LuLoaderCircle, LuMegaphone, LuUsers, LuBot, LuHistory, LuChevronDown, LuPlus, LuMessageSquare, LuImagePlus, LuImage, LuClock, LuPencil } from 'react-icons/lu';
+import { LuArrowUp, LuSquare, LuSettings2, LuFolder, LuFolderPlus, LuPlay, LuLayers, LuEye, LuSend, LuArchive, LuBrain, LuSearch, LuGlobe, LuWrench, LuCheck, LuX, LuLoaderCircle, LuMegaphone, LuUsers, LuBot, LuHistory, LuChevronDown, LuPlus, LuMessageSquare, LuImagePlus, LuImage, LuClock, LuPencil, LuReply, LuCopy } from 'react-icons/lu';
 import { api, ago, uploadFile, attachableFiles, ATTACH_ACCEPT } from '../api.js';
 import { useChat, useConvs, loadConvs, setViewing, useChatBadges } from '../chatStore.js';
 import BotAvatar from './BotAvatar.jsx';
@@ -10,6 +10,7 @@ import { safeHref, trimUrl, isPath } from '../links.js';
 import { CSV, isTableStart, parseTable, plainCell } from '../csv.js';
 import DataTable from './DataTable.jsx';
 import CsvPreview from './CsvPreview.jsx';
+import { quoteOf, plainText, truncate } from '../reply.js';
 
 const ICONS = { folder: LuFolder, 'folder-plus': LuFolderPlus, play: LuPlay, layers: LuLayers, eye: LuEye, send: LuSend, archive: LuArchive, brain: LuBrain, search: LuSearch, globe: LuGlobe, tool: LuWrench, users: LuUsers, bot: LuBot, image: LuImage, clock: LuClock };
 const SUGGESTIONS = [
@@ -117,6 +118,32 @@ function RenameField({ initial, onSave, onCancel, className = '' }) {
       onBlur={() => { if (finish(true) === false) finish(false); }} />
   );
 }
+// "Répondre": user and agent messages can be quoted. In the app the user's own messages are "toi".
+const quotable = (m) => (m.role === 'user' || m.role === 'assistant') && m.id && m.text?.trim();
+const quoteAuthor = (q) => (q.role === 'user' && !q.from ? 'Toi' : q.author);
+const REPLY_KEY = IS_MAC ? '⌥↑' : 'Alt+↑';
+// One line for the eye: list bullets and line breaks go.
+const oneLine = (t) => plainText(t).replace(/^\s*([-*•]|\d+\.)\s+/gm, '').replace(/\s+/g, ' ');
+
+function ReplyMenu({ x, y, m, onReply, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const close = (e) => !ref.current?.contains(e.target) && onClose();
+    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    addEventListener('mousedown', close);
+    addEventListener('keydown', esc, true);
+    addEventListener('blur', onClose);
+    return () => { removeEventListener('mousedown', close); removeEventListener('keydown', esc, true); removeEventListener('blur', onClose); };
+  }, [onClose]);
+  const copy = () => { navigator.clipboard?.writeText(m.text || '').catch(() => {}); onClose(); };
+  return (
+    <div ref={ref} className="popover context-menu msg-menu" style={{ left: Math.min(x, innerWidth - 230), top: Math.min(y, innerHeight - 90) }}>
+      <button className="popover-item" onClick={() => { onClose(); onReply(m); }}><LuReply size={14} /> Répondre <span className="popover-kbd">{REPLY_KEY}</span></button>
+      <button className="popover-item" onClick={copy}><LuCopy size={14} /> Copier le texte</button>
+    </div>
+  );
+}
+
 // Where the user left a conversation they had scrolled up in (absent = stuck to the bottom).
 const scrollPos = new Map();
 
@@ -139,6 +166,10 @@ export default function AgentChat({ agent, go }) {
   const [error, setError] = useState(null);
   const [histOpen, setHistOpen] = useState(false);
   const [renaming, setRenaming] = useState(null); // { conversation, where: 'tab' | 'head' | 'history' }
+  const replies = useRef(new Map()); // conversation → quote being answered (not sent yet)
+  const [reply, setReply] = useState(null); // { id, role, author, text, from? }
+  const [menu, setMenu] = useState(null); // right-click menu on a message: { x, y, m }
+  const [flash, setFlash] = useState(null); // id of the quoted message highlighted after a jump
   const list_ = useRef(null);
   const input = useRef(null);
   const fileInput = useRef(null);
@@ -154,6 +185,7 @@ export default function AgentChat({ agent, go }) {
     if (active !== null) localStorage.setItem(lastKey(agent.slug), String(active));
     setViewing(agent.slug, active);
     setText(drafts.current.get(active) || '');
+    setReply(replies.current.get(active) || null);
     input.current?.focus();
   }, [agent.slug, active]);
   useEffect(() => () => setViewing(null), []);
@@ -265,17 +297,50 @@ export default function AgentChat({ agent, go }) {
     return true;
   };
 
+  const quote = (q) => {
+    replies.current.set(active, q);
+    setReply(q);
+    input.current?.focus();
+  };
+  const startReply = (m) => quote(quoteOf(m, { agentLabel: agent.label, userName: 'Toi' }));
+  const cancelReply = () => quote(null);
+  // Alt+↑ / Alt+↓ from the input walks up and down the messages to answer; past the last one, no quote.
+  const stepReply = (dir) => {
+    const list = (chat?.messages || []).filter(quotable);
+    if (!list.length) return;
+    const i = reply ? list.findIndex((m) => m.id === reply.id) : list.length;
+    const next = list[(i < 0 ? list.length : i) + dir];
+    if (next) { startReply(next); jumpTo(next.id, false); } else if (dir > 0) cancelReply();
+  };
+  // Click on a quote: scroll to the original message and highlight it briefly. It may be gone (other
+  // conversation, deleted): say so instead of failing.
+  const flashTimer = useRef(null);
+  const jumpTo = (id, highlight = true) => {
+    const el = list_.current?.querySelector(`[data-msg-id="${CSS.escape(String(id))}"]`);
+    if (!el) { if (highlight) setError("Le message cité n'est plus affiché dans cette conversation."); return; }
+    stick.current = false;
+    el.scrollIntoView({ block: 'center', behavior: highlight ? 'smooth' : 'auto' });
+    if (!highlight) return;
+    setFlash(null);
+    requestAnimationFrame(() => setFlash(id));
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), 1800);
+  };
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
+
   const send = async (t = text) => {
     const v = t.trim();
     if (!v && !images.length) return;
     const imgs = images;
+    const q = reply;
     setText('');
     setImages([]);
+    cancelReply();
     setError(null);
     try {
-      const r = await api.post(`/api/agents/${agent.slug}/chat`, { text: v, conversation: active, images: imgs });
+      const r = await api.post(`/api/agents/${agent.slug}/chat`, { text: v, conversation: active, images: imgs, replyTo: q?.id ?? null });
       if (r.conversation !== active) { await loadConvs(agent.slug); setActive(r.conversation); }
-    } catch (e) { setError(e.message); setText(v); setImages(imgs); }
+    } catch (e) { setError(e.message); setText(v); setImages(imgs); quote(q); }
   };
 
   const messages = chat?.messages || [];
@@ -365,7 +430,10 @@ export default function AgentChat({ agent, go }) {
               </div>
             </div>
           )}
-          {messages.map((m) => <Message key={m.id} m={m} agent={agent} go={go} onOpen={setViewingFile} />)}
+          {messages.map((m) => (
+            <Message key={m.id} m={m} agent={agent} go={go} onOpen={setViewingFile} flash={flash === m.id} onJump={jumpTo}
+              onReply={quotable(m) ? startReply : null} onMenu={quotable(m) ? (e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, m }); } : undefined} />
+          ))}
           {chat?.busy && (chat.since
             ? <div className="msg-taken"><TakenPill since={chat.since} /></div>
             : messages[messages.length - 1]?.role !== 'assistant' && (
@@ -379,6 +447,16 @@ export default function AgentChat({ agent, go }) {
           <MissionStrip agent={agent.slug} conversation={active} go={go} />
           {error && <div className="error-bar" onClick={() => setError(null)}>{error}</div>}
           <div className="chat-input">
+            {reply && (
+              <div className="chat-reply" role="status">
+                <LuReply size={13} className="chat-reply-icon" />
+                <button className="chat-reply-body" title="Voir le message cité" onClick={() => jumpTo(reply.id)}>
+                  <span className="chat-reply-author">Réponse à {reply.role === 'user' && !reply.from ? 'ton message' : reply.author}</span>
+                  <span className="chat-reply-text">{truncate(oneLine(reply.text), 160)}</span>
+                </button>
+                <button className="iconbtn size-6 chat-reply-close" title="Annuler la réponse (Échap)" aria-label="Annuler la réponse" onClick={cancelReply}><LuX size={13} /></button>
+              </div>
+            )}
             {(images.length > 0 || uploading) && (
               <div className="chat-thumbs">
                 {images.map((a) => (
@@ -392,7 +470,12 @@ export default function AgentChat({ agent, go }) {
               <input ref={fileInput} type="file" accept={ATTACH_ACCEPT} multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
               <textarea ref={input} rows={1} value={text} placeholder={`Écris à ${agent.label}…`} onChange={(e) => setText(e.target.value)}
                 onPaste={(e) => { if (attachableFiles(e.clipboardData.files).length) { e.preventDefault(); upload(e.clipboardData.files); } }}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return;
+                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+                  else if (e.key === 'Escape' && reply) { e.preventDefault(); e.stopPropagation(); cancelReply(); }
+                  else if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); stepReply(e.key === 'ArrowUp' ? -1 : 1); }
+                }} />
               {chat?.busy && !text && !images.length ? (
                 <button className="chat-send stop" title="Arrêter" onClick={() => api.post(`/api/agents/${agent.slug}/chat/stop`, { conversation: active })}><LuSquare size={12} /></button>
               ) : (
@@ -403,17 +486,41 @@ export default function AgentChat({ agent, go }) {
           <div className="chat-hint">Le travail avance en arrière-plan dans tes projets, et tu es prévenu quand c'est fait.</div>
         </div>
       </div>
+      {menu && <ReplyMenu {...menu} onReply={startReply} onClose={() => setMenu(null)} />}
       {viewing && <Lightbox file={viewing} onClose={() => setViewingFile(null)} />}
       {dragging && <div className="chat-drop">Dépose ton image, ton CSV ou ton fichier Markdown pour l'envoyer à {agent.label}</div>}
     </div>
   );
 }
 
-function Message({ m, agent, go, onOpen }) {
+// Hover toolbar of a message: Répondre.
+function MsgActions({ m, onReply }) {
+  if (!onReply) return null;
+  return (
+    <div className="msg-actions">
+      <button className="iconbtn size-6" title={`Répondre (clic droit, ou ${REPLY_KEY} depuis la saisie)`} aria-label="Répondre à ce message" onClick={() => onReply(m)}><LuReply size={13} /></button>
+    </div>
+  );
+}
+
+// The quote a sent message answers: compact, a click goes to the original.
+function MsgQuote({ q, onJump }) {
+  return (
+    <button className="msg-quote" title="Aller au message cité" onClick={() => onJump(q.id)}>
+      <span className="msg-quote-author"><LuReply size={11} /> {quoteAuthor(q)}</span>
+      <span className="msg-quote-text">{oneLine(q.text)}</span>
+    </button>
+  );
+}
+
+function Message({ m, agent, go, onOpen, onReply, onMenu, onJump, flash }) {
+  const hl = flash ? 'flash' : '';
   if (m.role === 'user') {
     return (
-      <div className={`msg user ${m.meta?.from ? 'delegated' : ''}`}>
+      <div className={`msg user ${m.meta?.from ? 'delegated' : ''} ${hl}`} data-msg-id={m.id} onContextMenu={onMenu}>
+        <MsgActions m={m} onReply={onReply} />
         {m.meta?.from && <span className="msg-from">de {m.meta.fromLabel}</span>}
+        {m.meta?.reply && <MsgQuote q={m.meta.reply} onJump={onJump} />}
         {m.meta?.images?.some((i) => !CSV.test(i.name || '')) && (
           <div className="msg-images">
             {m.meta.images.filter((i) => !CSV.test(i.name || '')).map((i) => <AttachmentChip key={i.path} file={i} onOpen={onOpen} />)}
@@ -438,7 +545,8 @@ function Message({ m, agent, go, onOpen }) {
     );
   }
   return (
-    <div className="msg agent">
+    <div className={`msg agent ${hl}`} data-msg-id={m.id} onContextMenu={onMenu}>
+      <MsgActions m={m} onReply={onReply} />
       <BotAvatar spec={agent.avatar} seed={agent.slug} size={24} className="msg-bot" />
       <div className="msg-text"><Markdown text={m.text || ''} name={`${agent.slug}-tableau`} /></div>
     </div>

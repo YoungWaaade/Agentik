@@ -12,6 +12,7 @@ import { getAgent, listAgents, saveAgent, deleteAgent, slugify, AGENTS_DIR } fro
 import { leadSettings, unnamedLeadPrompt, renamed, complete } from './onboarding.js';
 import * as relay from './relay.js';
 import { isRAS } from '../src/ras.js';
+import { quoteOf, replyPrefix, truncate } from '../src/reply.js';
 import { delimiterName } from '../src/csv.js';
 import { publicMeta } from './csv-attach.js';
 
@@ -347,19 +348,26 @@ function describeTool(name, input = {}) {
 // A conversation that has messages but no Claude session yet (archived before conversations could be
 // continued): give Claude a recap so it picks up where it was.
 function recap(agent, conv) {
-  const msgs = db.prepare("SELECT role, text FROM chat_messages WHERE agent = ? AND conversation = ? AND role IN ('user', 'assistant') ORDER BY id DESC LIMIT 30").all(agent, conv).reverse();
+  const msgs = db.prepare("SELECT role, text, meta FROM chat_messages WHERE agent = ? AND conversation = ? AND role IN ('user', 'assistant') ORDER BY id DESC LIMIT 30").all(agent, conv).reverse();
   if (msgs.length < 2) return '';
-  const lines = msgs.slice(0, -1).map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Toi'} : ${String(m.text || '').slice(0, 600)}`);
+  const quoted = (m) => {
+    let q = null;
+    try { q = m.meta ? JSON.parse(m.meta).reply : null; } catch {}
+    return q?.text ? `[en réponse à « ${truncate(q.text, 120)} »] ` : '';
+  };
+  const lines = msgs.slice(0, -1).map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Toi'} : ${quoted(m)}${String(m.text || '').slice(0, 600)}`);
   return `[Supersept] Reprise d'une ancienne conversation. Voici ce qui s'était dit :\n${lines.join('\n')}\n\nNouveau message :\n`;
 }
 
 // from: slug of the agent delegating this message (the team lead), fromConv: its conversation;
 // replies go back there. conversation: where the message goes (default: the last active one).
 // images: [{ path, name }] attached files (images, Markdown), read by the agent with the Read tool.
+// replyTo: id of a message of this conversation the user answers ("Répondre"): quoted in the prompt and kept
+// in the message's meta.reply ({ id, role, author, text }), so the chat shows it after a reload too.
 // quiet (scheduled wake-up): the turn's messages, this one included, only reach the chat once it is over,
 // and not at all when the answer is "RAS". onReply(text | null): called with the turn's last answer.
 // Returns the conversation number.
-export function sendToAgent(agent, text, { internal = false, from = null, fromConv = null, conversation = null, images = [], quiet = false, onReply = null } = {}) {
+export function sendToAgent(agent, text, { internal = false, from = null, fromConv = null, conversation = null, images = [], quiet = false, onReply = null, replyTo = null } = {}) {
   const a = getAgent(agent);
   if (!a) throw new Error('agent introuvable');
   if (from && from === agent) throw new Error('un agent ne peut pas se déléguer une mission à lui-même');
@@ -377,10 +385,13 @@ export function sendToAgent(agent, text, { internal = false, from = null, fromCo
   if (!internal) db.prepare('UPDATE agent_convs SET manager = ?, manager_conv = ? WHERE agent = ? AND conversation = ?').run(sender ? sender.slug : null, sender ? fromConv : null, agent, conv);
   const meta = {};
   if (sender) Object.assign(meta, { from: sender.slug, fromLabel: sender.label });
+  const reply = replyTo ? quoteFor(agent, conv, replyTo) : null;
+  if (reply) meta.reply = reply;
   if (images.length) meta.images = images.map((i) => (i.csv ? { path: i.path, name: i.name, csv: publicMeta(i.csv) } : { path: i.path, name: i.name }));
   const shown = [internal ? 'system' : 'user', text, Object.keys(meta).length ? meta : null];
   if (!quiet) addMessage(agent, conv, ...shown);
   if (!st.open) ctx.broadcast({ type: 'chat-convs', agent });
+  if (reply) text = replyPrefix(reply) + text;
   if (sender) text = `[Message de ${sender.label}, qui coordonne l'équipe] ${text}`;
   if (images.length) text += attachmentNote(images);
   if (!st.started && !st.handoff) text = recap(agent, conv) + text;
@@ -390,6 +401,15 @@ export function sendToAgent(agent, text, { internal = false, from = null, fromCo
   queues.set(k, q);
   if (!running.has(k)) runNext(agent, conv);
   return conv;
+}
+
+// The quote of message `id` if it belongs to this conversation (a message of another one, or gone, is ignored).
+function quoteFor(agent, conv, id) {
+  const row = db.prepare('SELECT id, role, text, meta FROM chat_messages WHERE id = ? AND agent = ? AND conversation = ?').get(Number(id) || 0, agent, conv);
+  if (!row) return null;
+  let meta = null;
+  try { meta = row.meta ? JSON.parse(row.meta) : null; } catch {}
+  return quoteOf({ ...row, meta }, { agentLabel: getAgent(agent)?.label || agent, userName: ctx.userName });
 }
 
 // How the agent is told about attached files: paths it reads with Read. A zip archive is read without
