@@ -121,7 +121,6 @@ function RenameField({ initial, onSave, onCancel, className = '' }) {
 // "Répondre": user and agent messages can be quoted. In the app the user's own messages are "toi".
 const quotable = (m) => (m.role === 'user' || m.role === 'assistant') && m.id && m.text?.trim();
 const quoteAuthor = (q) => (q.role === 'user' && !q.from ? 'Toi' : q.author);
-const REPLY_KEY = IS_MAC ? '⌥↑' : 'Alt+↑';
 // One line for the eye: list bullets and line breaks go.
 const oneLine = (t) => plainText(t).replace(/^\s*([-*•]|\d+\.)\s+/gm, '').replace(/\s+/g, ' ');
 
@@ -138,7 +137,7 @@ function ReplyMenu({ x, y, m, onReply, onClose }) {
   const copy = () => { navigator.clipboard?.writeText(m.text || '').catch(() => {}); onClose(); };
   return (
     <div ref={ref} className="popover context-menu msg-menu" style={{ left: Math.min(x, innerWidth - 230), top: Math.min(y, innerHeight - 90) }}>
-      <button className="popover-item" onClick={() => { onClose(); onReply(m); }}><LuReply size={14} /> Répondre <span className="popover-kbd">{REPLY_KEY}</span></button>
+      <button className="popover-item" onClick={() => { onClose(); onReply(m); }}><LuReply size={14} /> Répondre</button>
       <button className="popover-item" onClick={copy}><LuCopy size={14} /> Copier le texte</button>
     </div>
   );
@@ -304,23 +303,14 @@ export default function AgentChat({ agent, go }) {
   };
   const startReply = (m) => quote(quoteOf(m, { agentLabel: agent.label, userName: 'Toi' }));
   const cancelReply = () => quote(null);
-  // Alt+↑ / Alt+↓ from the input walks up and down the messages to answer; past the last one, no quote.
-  const stepReply = (dir) => {
-    const list = (chat?.messages || []).filter(quotable);
-    if (!list.length) return;
-    const i = reply ? list.findIndex((m) => m.id === reply.id) : list.length;
-    const next = list[(i < 0 ? list.length : i) + dir];
-    if (next) { startReply(next); jumpTo(next.id, false); } else if (dir > 0) cancelReply();
-  };
   // Click on a quote: scroll to the original message and highlight it briefly. It may be gone (other
   // conversation, deleted): say so instead of failing.
   const flashTimer = useRef(null);
-  const jumpTo = (id, highlight = true) => {
+  const jumpTo = (id) => {
     const el = list_.current?.querySelector(`[data-msg-id="${CSS.escape(String(id))}"]`);
-    if (!el) { if (highlight) setError("Le message cité n'est plus affiché dans cette conversation."); return; }
+    if (!el) { setError("Le message cité n'est plus affiché dans cette conversation."); return; }
     stick.current = false;
-    el.scrollIntoView({ block: 'center', behavior: highlight ? 'smooth' : 'auto' });
-    if (!highlight) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     setFlash(null);
     requestAnimationFrame(() => setFlash(id));
     clearTimeout(flashTimer.current);
@@ -474,7 +464,6 @@ export default function AgentChat({ agent, go }) {
                   if (e.nativeEvent.isComposing) return;
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
                   else if (e.key === 'Escape' && reply) { e.preventDefault(); e.stopPropagation(); cancelReply(); }
-                  else if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); stepReply(e.key === 'ArrowUp' ? -1 : 1); }
                 }} />
               {chat?.busy && !text && !images.length ? (
                 <button className="chat-send stop" title="Arrêter" onClick={() => api.post(`/api/agents/${agent.slug}/chat/stop`, { conversation: active })}><LuSquare size={12} /></button>
@@ -498,7 +487,7 @@ function MsgActions({ m, onReply }) {
   if (!onReply) return null;
   return (
     <div className="msg-actions">
-      <button className="iconbtn size-6" title={`Répondre (clic droit, ou ${REPLY_KEY} depuis la saisie)`} aria-label="Répondre à ce message" onClick={() => onReply(m)}><LuReply size={13} /></button>
+      <button className="iconbtn size-6" title="Répondre (ou clic droit sur le message)" aria-label="Répondre à ce message" onClick={() => onReply(m)}><LuReply size={13} /></button>
     </div>
   );
 }
