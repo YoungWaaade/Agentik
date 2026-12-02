@@ -236,7 +236,7 @@ function systemPrompt(a) {
     "- Ne raconte pas ce que tu vas faire en détail : fais-le, puis dis le résultat en une phrase.",
     '',
     'Comment tu travailles :',
-    guard.config().fullAuto
+    guard.config().fullAuto && !guard.isReadOnly(a)
       ? "- Tu pilotes Agentik avec la commande `supersept` (outil Bash). Tu as aussi tous les autres outils (Bash, Read, Write, Edit…), sans demande d'autorisation : sers-t'en quand on te le demande ou pour une petite tâche, et confie un vrai travail de code à une session. Un garde-fou refuse git push vers main, les déploiements en production et les suppressions hors de ton dossier : si ça arrive, dis-le simplement. Les commandes :"
       : "- Tu agis uniquement avec la commande `supersept`, lancée via l'outil Bash (aucune autre commande n'est autorisée, et tu ne modifies aucun fichier toi-même) :",
     '    supersept projects                         → projets et leurs sessions',
@@ -474,7 +474,8 @@ export function chatGuardContext(agent, conv) {
 function spawnTurn(a, agent, conv, st, text, format) {
   const { dir, bin } = agentHome(agent);
   // Full auto (default): every tool, nothing to approve, the guard on Bash. Otherwise the original read-only set.
-  const auto = guard.config().fullAuto;
+  // A read-only agent (plan, e.g. Franky) keeps that set even in full auto.
+  const auto = guard.config().fullAuto && !guard.isReadOnly(a);
   const args = ['-p', '--output-format', format, ...(format === 'stream-json' ? ['--verbose'] : []),
     '--allowedTools', 'Bash(agentik:*)', 'Bash(agentic:*)', 'Bash(supersept:*)', ...UNZIP_TOOLS, ...userMcpTools(), 'WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep',
     ...(auto ? ['--permission-mode', 'bypassPermissions', '--settings', chatSettings(agent, conv)] : ['--disallowedTools', 'Edit', 'Write', 'NotebookEdit']),

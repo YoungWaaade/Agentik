@@ -102,8 +102,24 @@ test('permission mode: explicit choice for the session, else full auto over the 
   assert.equal(permissionMode(null, null, true), 'bypassPermissions');
   assert.equal(permissionMode(null, 'acceptEdits', true), 'bypassPermissions');
   assert.equal(permissionMode('acceptEdits', null, true), 'acceptEdits');
-  assert.equal(permissionMode(null, 'plan', true), 'bypassPermissions');
+  assert.equal(permissionMode(null, 'plan', true), 'dontAsk');
   assert.equal(permissionMode(null, 'plan', false), 'plan');
   assert.equal(permissionMode(null, 'acceptEdits', false), 'acceptEdits');
   assert.equal(permissionMode(null, null, false), null);
+});
+
+test('read-only agents (plan) can only read', () => {
+  const ro = { readOnly: true };
+  ok('git diff && git status --short', ro);
+  ok('git log --oneline -5 2>/dev/null', ro);
+  ok('cat src/a.js | head -50', ro);
+  ok('rg -n TODO src', ro);
+  ko('echo x > notes.txt', ro);
+  ko('cat a >> b', ro);
+  ko('git commit -am x', ro);
+  ko('git diff --output=patch.diff', ro);
+  ko('touch a', ro);
+  ko('sed -i s/a/b/ f', ro);
+  ko('bash -c "rm x"', ro);
+  ko('python3 -c "open(1)"', ro);
 });

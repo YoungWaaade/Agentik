@@ -132,9 +132,9 @@ function hookSettings(wsId) {
 }
 
 // Agent tabs get no session hooks (status, relay belong to the main session): the status line and the guard only.
-function tabSettings(wsId) {
+function tabSettings(wsId, agent) {
   const file = path.join(HOOKS_DIR, `${wsId}-tabs.json`);
-  fs.writeFileSync(file, JSON.stringify({ hooks: guard.guardHook(`http://${HOST}:${PORT}/api/hook/${wsId}/Guard`), ...statusLineSettings(), ...guard.NO_BYPASS_WARNING }, null, 2));
+  fs.writeFileSync(file, JSON.stringify({ hooks: guard.guardHook(`http://${HOST}:${PORT}/api/hook/${wsId}/Guard?agent=${agent}`), ...statusLineSettings(), ...guard.NO_BYPASS_WARNING }, null, 2));
   return file;
 }
 
@@ -227,6 +227,7 @@ function startAgent(wsId) {
   // Full auto by default: nothing stops on a permission prompt, the guard (PreToolUse hook) refuses the irreversible.
   const mode = guard.permissionMode(ws.permission_mode, agent?.permissionMode);
   if (mode) args.push('--permission-mode', mode);
+  if (mode === 'dontAsk' && guard.isReadOnly(agent)) args.push(...guard.readOnlyArgs());
   if (ws.has_conversation) {
     args.push('--resume', ws.session_id);
     if (ws.fork_pending) args.push('--fork-session');
@@ -424,10 +425,11 @@ function startAgentTab(wsId, tabId) {
   if (!agent) throw new Error(`l'agent « ${tab.agent} » n'existe plus`);
   const project = ws.project_id ? getProject(ws.project_id) : null;
   const args = ['--agent', agent.slug, '--add-dir', MEMORY_DIR, '--append-system-prompt', systemPrompt(ws, project), '-n', `${agent.label} · ${ws.name}`];
-  args.push('--settings', tabSettings(wsId));
+  args.push('--settings', tabSettings(wsId, agent.slug));
   if (agent.effort) args.push('--effort', agent.effort);
   const mode = guard.permissionMode(null, agent.permissionMode);
   if (mode) args.push('--permission-mode', mode);
+  if (mode === 'dontAsk' && guard.isReadOnly(agent)) args.push(...guard.readOnlyArgs());
   if (transcriptExists(ws.cwd, tab.session_id)) {
     const pid = externalHolder(tab.session_id);
     if (pid) throw Object.assign(new Error(`Cette conversation est encore ouverte ailleurs (process ${pid}).`), { busy: true });
@@ -1445,7 +1447,8 @@ function onApiError(id, error, transcript) {
 
 // The guard against irreversible Bash commands (see guard.js). root: the folder deletions stay in;
 // texts(): what the user and agents sent (mission, messages), where the AUTORISÉ lines are looked for.
-function guardRefusal(body, root, texts) {
+// readOnly: a read-only agent (plan) whose launch has no mode picked for the session.
+function guardRefusal(body, root, texts, readOnly = false) {
   if (body.tool_name !== 'Bash' || !guard.config().guard) return null;
   const command = String(body.tool_input?.command || '');
   const cwd = body.cwd && fs.existsSync(body.cwd) ? body.cwd : root;
@@ -1453,7 +1456,7 @@ function guardRefusal(body, root, texts) {
   if (/\bpush\b/.test(command)) {
     try { branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch {}
   }
-  return guard.checkCommand(command, { cwd, root, branch, grants: guard.grantsOf(texts()), home: homedir });
+  return guard.checkCommand(command, { cwd, root, branch, grants: guard.grantsOf(texts()), home: homedir, readOnly });
 }
 const sessionTexts = (ws) => () => [...chainOf(ws).map((w) => w.initial_prompt), ...instructionsOf(ws).map((i) => i.text)];
 const denyTool = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
@@ -1474,7 +1477,9 @@ app.post('/api/hook/:id/:event', (req, res) => {
   const ws = getWorkspace(id);
   if (!ws) return res.json({});
   const body = req.body || {};
-  const refused = (event === 'PreToolUse' || event === 'Guard') && guardRefusal(body, ws.cwd, sessionTexts(ws));
+  const agent = getAgent(event === 'Guard' ? String(req.query.agent || '') : ws.agent || '');
+  const readOnly = guard.isReadOnly(agent) && !(event !== 'Guard' && ws.permission_mode);
+  const refused = (event === 'PreToolUse' || event === 'Guard') && guardRefusal(body, ws.cwd, sessionTexts(ws), readOnly);
   if (refused) {
     logEvent(id, 'guard', `Garde-fou, commande refusée : ${String(body.tool_input?.command).slice(0, 300)}`);
     return res.json(denyTool(refused));

@@ -23,11 +23,27 @@ export function setConfig(patch = {}) {
   return c;
 }
 
-// Full auto wins over an agent's own permissionMode (plan, acceptEdits… would stop on a question);
-// only a mode picked by the user for this very session goes first.
+// Full auto wins over an agent's own permissionMode (acceptEdits… would stop on a question); only a mode
+// picked by the user for this very session goes first. A read-only agent (plan, e.g. Franky) runs in dontAsk:
+// never a question, and nothing outside READONLY_TOOLS (see readOnlyArgs).
 export function permissionMode(chosen, agentMode, fullAuto = config().fullAuto) {
   if (chosen) return chosen;
-  return fullAuto ? 'bypassPermissions' : agentMode || null;
+  if (!fullAuto) return agentMode || null;
+  return agentMode === 'plan' ? 'dontAsk' : 'bypassPermissions';
+}
+
+export const isReadOnly = (agent) => agent?.permissionMode === 'plan';
+const READ_GIT = ['diff', 'log', 'status', 'show', 'blame'];
+const READ_CMDS = ['ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg'];
+export const READONLY_TOOLS = ['Read', 'Glob', 'Grep', ...READ_GIT.map((c) => `Bash(git ${c}:*)`), ...READ_CMDS.map((c) => `Bash(${c}:*)`)];
+// Tools for a read-only agent: reading only, and no tool that writes (dontAsk refuses the rest without asking).
+export const readOnlyArgs = () => ['--allowedTools', ...READONLY_TOOLS, '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'MultiEdit'];
+
+// Read-only agents, second lock in the hook: only reading commands, no redirection into a file.
+function writesSomething(p, args, words) {
+  if (words.some((w) => w.includes('>') && !/^\d?>(\/dev\/null|&\d)$/.test(w) && w !== '>&2')) return 'redirection vers un fichier';
+  if (p === 'git' ? !READ_GIT.includes(args[0]) || args.some((a) => a.startsWith('--output')) : !READ_CMDS.includes(p)) return `commande ${[p, ...(p === 'git' ? args.slice(0, 1) : [])].join(' ')}`;
+  return null;
 }
 
 // Settings that go with full auto: without it Claude Code asks once to accept bypassPermissions, and waits there.
@@ -205,7 +221,7 @@ function deletesOutside(p, args, dir, cwd, home) {
 }
 
 // Reason to refuse a Bash command, or null. ctx: { cwd (shell's folder), root (session's folder, default cwd), branch, grants: Set, home }.
-export function checkCommand(command, { cwd, root = cwd, branch = null, grants = new Set(), home = os.homedir() } = {}, depth = 0) {
+export function checkCommand(command, { cwd, root = cwd, branch = null, grants = new Set(), home = os.homedir(), readOnly = false } = {}, depth = 0) {
   let dir = cwd;
   for (const words of commandsOf(command)) {
     const a = unwrap(words);
@@ -213,6 +229,11 @@ export function checkCommand(command, { cwd, root = cwd, branch = null, grants =
     const p = path.basename(a[0]);
     const args = a.slice(1);
     if (p === 'cd') { const r = resolve(args[0] || home, dir, home); if (r) dir = r; continue; }
+    if (readOnly) {
+      const w = writesSomething(p, args, words);
+      if (w) return `[Agentik] Garde-fou : tu es un agent en lecture seule, ${w} refusée. Tu ne peux que lire (Read, Grep, Glob, git diff/log/status/show/blame, ls, cat, head, tail, wc, grep, rg). Ne modifie rien : signale plutôt ce qu'il faudrait changer.`;
+      continue;
+    }
     if (SHELLS.has(p) || p === 'eval') {
       const k = p === 'eval' ? 0 : args.indexOf('-c');
       const inner = p === 'eval' ? args.join(' ') : k >= 0 ? args[k + 1] : null;
