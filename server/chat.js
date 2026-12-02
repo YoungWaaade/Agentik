@@ -1,13 +1,14 @@
 // Chat agents: each message runs one headless Claude Code turn (`claude -p`, stream-json) that
-// resumes the agent's conversation. Agents act through the Supersept MCP tools (projects,
-// sessions…), never by editing files themselves; they speak briefly and work in the background.
+// resumes the agent's conversation. Agents act mostly through the agentik CLI (projects, sessions…);
+// in full auto (default) they have every tool without approval, behind the guard. They speak briefly.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { db, HUB_DIR } from './db.js';
+import { db, HUB_DIR, HOOKS_DIR } from './db.js';
+import * as guard from './guard.js';
 import { getAgent, listAgents, saveAgent, deleteAgent, slugify, AGENTS_DIR } from './agents.js';
 import { leadSettings, unnamedLeadPrompt, renamed, complete } from './onboarding.js';
 import * as relay from './relay.js';
@@ -235,7 +236,9 @@ function systemPrompt(a) {
     "- Ne raconte pas ce que tu vas faire en détail : fais-le, puis dis le résultat en une phrase.",
     '',
     'Comment tu travailles :',
-    "- Tu agis uniquement avec la commande `supersept`, lancée via l'outil Bash (aucune autre commande n'est autorisée, et tu ne modifies aucun fichier toi-même) :",
+    guard.config().fullAuto
+      ? "- Tu pilotes Agentik avec la commande `supersept` (outil Bash). Tu as aussi tous les autres outils (Bash, Read, Write, Edit…), sans demande d'autorisation : sers-t'en quand on te le demande ou pour une petite tâche, et confie un vrai travail de code à une session. Un garde-fou refuse git push vers main, les déploiements en production et les suppressions hors de ton dossier : si ça arrive, dis-le simplement. Les commandes :"
+      : "- Tu agis uniquement avec la commande `supersept`, lancée via l'outil Bash (aucune autre commande n'est autorisée, et tu ne modifies aucun fichier toi-même) :",
     '    supersept projects                         → projets et leurs sessions',
     '    supersept create-project --name "Nom" [--github owner/repo | --folder ~/chemin]',
     '    supersept start-session --task "mission complète et précise" [--project ID] [--name "Nom court"] [--mode local|worktree] [--agent slug]',
@@ -272,6 +275,7 @@ function managerSection(a) {
     "- Pour chaque mission, choisis l'agent le plus adapté et confie-la-lui : supersept ask-agent IDENTIFIANT \"mission complète\". Sa réponse te revient automatiquement dans un message « [Supersept] … a répondu ». Fais alors une synthèse d'une ou deux phrases à l'utilisateur.",
     "- Tu peux confier plusieurs missions en parallèle à des agents différents.",
     '- Si aucun agent ne convient, lance toi-même une session (supersept start-session).',
+    "- Les sessions tournent sans demande d'autorisation, mais refusent git push vers main/master, les déploiements en production et les suppressions hors de leur dossier. Ajoute la ligne « AUTORISÉ: push main », « AUTORISÉ: deploy prod » ou « AUTORISÉ: suppression » à la mission seulement si l'utilisateur l'a demandé explicitement.",
     "- Si un besoin revient souvent et qu'aucun agent ne le couvre, propose à l'utilisateur de créer un agent ; crée-le seulement après son accord : supersept create-agent --name \"Nom\" --description \"quand l'utiliser\" --prompt \"instructions\".",
     "- supersept agents liste l'équipe à jour.",
     ...(leadSettings().manageAgents ? [
@@ -453,12 +457,27 @@ function csvNote({ path: p, csv: m }) {
 // Read-only: unzip -l lists, unzip -p prints to stdout; neither writes anything.
 export const UNZIP_TOOLS = ['Bash(unzip -l:*)', 'Bash(unzip -p:*)'];
 
+function chatSettings(agent, conv) {
+  const file = path.join(HOOKS_DIR, `chat-${agent}-${conv}.json`);
+  fs.writeFileSync(file, JSON.stringify({ hooks: guard.guardHook(`http://127.0.0.1:${ctx.port}/api/hook-chat/${agent}/${conv}`), ...guard.NO_BYPASS_WARNING }, null, 2));
+  return file;
+}
+
+// For the guard: deletions stay in the agent's home folder; AUTORISÉ lines come from the messages it received.
+export function chatGuardContext(agent, conv) {
+  if (!getConv(agent, conv)) return null;
+  const texts = db.prepare("SELECT text FROM chat_messages WHERE agent = ? AND conversation = ? AND role = 'user'").all(agent, conv).map((m) => m.text);
+  return { root: path.join(HUB_DIR, 'agent-home', agent), texts };
+}
+
 // One headless Claude Code turn on the conversation's session.
 function spawnTurn(a, agent, conv, st, text, format) {
   const { dir, bin } = agentHome(agent);
+  // Full auto (default): every tool, nothing to approve, the guard on Bash. Otherwise the original read-only set.
+  const auto = guard.config().fullAuto;
   const args = ['-p', '--output-format', format, ...(format === 'stream-json' ? ['--verbose'] : []),
     '--allowedTools', 'Bash(agentik:*)', 'Bash(agentic:*)', 'Bash(supersept:*)', ...UNZIP_TOOLS, ...userMcpTools(), 'WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep',
-    '--disallowedTools', 'Edit', 'Write', 'NotebookEdit',
+    ...(auto ? ['--permission-mode', 'bypassPermissions', '--settings', chatSettings(agent, conv)] : ['--disallowedTools', 'Edit', 'Write', 'NotebookEdit']),
     '--add-dir', path.join(HUB_DIR, 'attachments'),
     '--append-system-prompt', systemPrompt(a)];
   if (a.model) args.push('--model', a.model);

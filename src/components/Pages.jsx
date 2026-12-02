@@ -173,6 +173,7 @@ export function SettingsPage({ me }) {
             </div>
             <LeadManagesAgents />
           </section>
+          <SessionsAutonomy />
           <ContextRelay />
           <SessionsLifecycle />
           <RemoteAccess />
@@ -242,6 +243,30 @@ function LeadManagesAgents() {
         <button className="btn-ghost" onClick={toggle}>{cfg.manageAgents ? 'Désactiver' : 'Activer'}</button>
       </span>
     </div>
+  );
+}
+
+// Sessions launched by the app run without permission prompts; a guard refuses what can't be undone.
+function SessionsAutonomy() {
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => { api.get('/api/sessions-settings').then(setCfg).catch(() => {}); }, []);
+  if (!cfg) return null;
+  const save = (patch) => api.put('/api/sessions-settings', patch).then(setCfg).catch((e) => alert(e.message));
+  const row = (k, label) => (
+    <div className="settings-row">
+      <span>{label}</span>
+      <span className="settings-row-actions">
+        <span className={`tag ${cfg[k] ? 'green' : ''}`}>{cfg[k] ? 'activé' : 'désactivé'}</span>
+        <button className="btn-ghost" onClick={() => save({ [k]: !cfg[k] })}>{cfg[k] ? 'Désactiver' : 'Activer'}</button>
+      </span>
+    </div>
+  );
+  return (
+    <section>
+      <h2>Sessions en full auto</h2>
+      {row('fullAuto', "Les sessions, les onglets et le chat des agents ne s'arrêtent jamais sur une demande d'autorisation, quel que soit le mode réglé dans l'agent ; seul un mode choisi pour une session reste prioritaire. S'applique aux sessions et aux tours démarrés ensuite.")}
+      {row('guard', "Garde-fou : refuser git push vers main/master, les déploiements en production et les suppressions hors du dossier de la session (sauf ligne « AUTORISÉ: push main », « AUTORISÉ: deploy prod » ou « AUTORISÉ: suppression » dans la mission ou une consigne)")}
+    </section>
   );
 }
 
