@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { LuArrowUp, LuSquare, LuSettings2, LuFolder, LuFolderPlus, LuPlay, LuLayers, LuEye, LuSend, LuArchive, LuBrain, LuSearch, LuGlobe, LuWrench, LuCheck, LuX, LuLoaderCircle, LuMegaphone, LuUsers, LuBot, LuHistory, LuChevronDown, LuPlus, LuMessageSquare, LuImagePlus, LuImage, LuClock, LuPencil, LuReply, LuCopy } from 'react-icons/lu';
+import { LuArrowUp, LuSquare, LuSettings2, LuFolder, LuFolderPlus, LuPlay, LuLayers, LuEye, LuSend, LuArchive, LuBrain, LuSearch, LuGlobe, LuWrench, LuCheck, LuX, LuLoaderCircle, LuMegaphone, LuUsers, LuBot, LuHistory, LuChevronDown, LuPlus, LuMessageSquare, LuImage, LuClock, LuPencil, LuReply, LuCopy } from 'react-icons/lu';
 import { api, ago, uploadFile, attachableFiles, ATTACH_ACCEPT } from '../api.js';
 import { useChat, useConvs, loadConvs, setViewing, useChatBadges } from '../chatStore.js';
 import BotAvatar from './BotAvatar.jsx';
@@ -456,7 +456,7 @@ export default function AgentChat({ agent, go }) {
               </div>
             )}
             <div className="chat-input-row">
-              <button className="chat-attach" title="Ajouter une image, un CSV, un fichier Markdown ou une archive zip (ou colle-le, ou glisse-le ici)" onClick={() => fileInput.current.click()}><LuImagePlus size={16} /></button>
+              <button className="chat-attach" title="Ajouter une image, un CSV, un fichier Markdown ou une archive zip (ou colle-le, ou glisse-le ici)" onClick={() => fileInput.current.click()}><LuPlus size={16} /></button>
               <input ref={fileInput} type="file" accept={ATTACH_ACCEPT} multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
               <textarea ref={input} rows={1} value={text} placeholder={`Écris à ${agent.label}…`} onChange={(e) => setText(e.target.value)}
                 onPaste={(e) => { if (attachableFiles(e.clipboardData.files).length) { e.preventDefault(); upload(e.clipboardData.files); } }}

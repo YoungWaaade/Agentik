@@ -407,12 +407,12 @@ function ResizeHandle({ width, setWidth }) {
   return <div className={`sb-resize ${dragging ? 'dragging' : ''}`} onMouseDown={start} onDoubleClick={() => setWidth(DEFAULT_WIDTH)} />;
 }
 
-// Agents as tiles: a big pixel bot with its name underneath.
+// Agents as a compact list: a small bot, then its name.
 function AgentTile({ agent, active, busy, unread, onClick, lead }) {
   return (
     <button className={`sb-agent-tile ${active ? 'active' : ''} ${lead ? 'lead' : ''}`} onClick={onClick} title={agent.description}>
       <span className="sb-agent-bot">
-        <BotAvatar spec={agent.avatar} seed={agent.slug} size={40} running={busy} />
+        <BotAvatar spec={agent.avatar} seed={agent.slug} size={18} running={busy} />
         {busy ? <span className="sb-agent-badge busy"><span /><span /><span /></span> : unread > 0 ? <span className="sb-agent-badge">{unread}</span> : null}
       </span>
       {lead ? (

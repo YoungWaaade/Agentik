@@ -13,19 +13,19 @@ import { accentVars } from '../accentColors.js';
 // and links, every colour above 4.5:1; ANSI "white" stays light-ish: TUIs use it as a background tint).
 const THEMES = {
   dark: {
-    background: '#0a0a0a',
-    foreground: '#ededed',
+    background: '#131314',
+    foreground: '#e8e8e8',
     cursor: '#e07850',
-    cursorAccent: '#0a0a0a',
+    cursorAccent: '#131314',
     selectionBackground: 'rgba(224,120,80,0.25)',
-    black: '#0a0a0a', red: '#dc6b6b', green: '#7ec699', yellow: '#e5c07b', blue: '#61afef', magenta: '#c678dd', cyan: '#56b6c2', white: '#ededed',
+    black: '#131314', red: '#dc6b6b', green: '#7ec699', yellow: '#e5c07b', blue: '#61afef', magenta: '#c678dd', cyan: '#56b6c2', white: '#e8e8e8',
     brightBlack: '#5e5e5e', brightRed: '#e88888', brightGreen: '#98d1a8', brightYellow: '#ecd08f', brightBlue: '#7ec0f5', brightMagenta: '#d494e6', brightCyan: '#73c7d3', brightWhite: '#ffffff',
   },
   light: {
-    background: '#ffffff',
-    foreground: '#000000',
-    cursor: '#111113',
-    cursorAccent: '#ffffff',
+    background: '#f7f7f8',
+    foreground: '#1d1d1f',
+    cursor: '#1d1d1f',
+    cursorAccent: '#f7f7f8',
     selectionBackground: 'rgba(88,98,216,0.18)',
     black: '#000000', red: '#d1293d', green: '#0e7a3e', yellow: '#8f5f00', blue: '#5862d8', magenta: '#8e44ad', cyan: '#00727a', white: '#e5e5ea',
     brightBlack: '#6e6e73', brightRed: '#c0213a', brightGreen: '#0b6b35', brightYellow: '#7a5200', brightBlue: '#4a55c8', brightMagenta: '#7b3699', brightCyan: '#005f66', brightWhite: '#f2f2f7',

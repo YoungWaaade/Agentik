@@ -6,7 +6,7 @@ import path from 'node:path';
 import { ACCENT_PRESETS, normalizeAccent, contrast, accentVars } from '../src/accentColors.js';
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const BG = { dark: rgb('#0a0a0a'), light: rgb('#ffffff') };
+const BG = { dark: rgb('#131314'), light: rgb('#f7f7f8') };
 const custom = ACCENT_PRESETS.map(([v]) => v).filter(Boolean).concat(['#000000', '#ffffff', '#ffff00', '#123456']);
 
 test('normalizeAccent accepts #abc, ABCDEF and rejects the rest', () => {

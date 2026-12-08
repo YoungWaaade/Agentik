@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 const KEY = 'agentik-theme';
 export const THEME_PREFS = [['light', 'Clair'], ['dark', 'Sombre'], ['system', 'Système']];
 // Status bar / browser chrome colour: the background (dark) or the header grey (light).
-const CHROME = { dark: '#0a0a0a', light: '#ffffff' };
+const CHROME = { dark: '#131314', light: '#f7f7f8' };
 const media = matchMedia('(prefers-color-scheme: light)');
 const subs = new Set();
 
