@@ -2064,3 +2064,63 @@ h1, h2, h3, strong { font-weight: 500; }
 .sb-ring-value { font-size: var(--ring-fs, 10px); line-height: 1; }
 .sb-coffee { height: 30px; }
 .sb-section-header { min-height: 26px; margin-top: 4px; padding-top: 8px; padding-bottom: 2px; }
+
+/* ---------- collapsed rail: logo, nav, agents, coffee + me ---------- */
+.sb.collapsed .sb-inner { align-items: center; }
+.sb.collapsed .sb-header { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 10px 0 10px; }
+.sb-rail-logo { position: relative; display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 6px; border-radius: 12px; color: var(--foreground); transition: background-color var(--dur) var(--ease); }
+.sb-rail-logo:hover { background: var(--glass-pill-hover); }
+.sb-rail-logo-mark, .sb-rail-logo-open { grid-area: 1 / 1; transition: opacity var(--dur) var(--ease); }
+.sb-rail-logo-open { opacity: 0; color: var(--muted-foreground); }
+.sb-rail-logo:hover .sb-rail-logo-mark, .sb-rail-logo:focus-visible .sb-rail-logo-mark { opacity: 0; }
+.sb-rail-logo:hover .sb-rail-logo-open, .sb-rail-logo:focus-visible .sb-rail-logo-open { opacity: 1; }
+.sb-rail-btn { display: grid; place-items: center; width: 36px; height: 32px; border-radius: 11px; color: var(--muted-foreground); }
+.sb-rail-btn:hover { background: var(--glass-pill-hover); color: var(--foreground); }
+.sb-rail-btn.active, .sb-rail-btn.active:hover { background: var(--glass-pill); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--glass-pill-edge), inset 0 1px 0 var(--glass-pill-highlight); }
+.sb-rail-btn:disabled { opacity: 0.45; cursor: default; }
+.sb.collapsed .sb-rail-agents { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 0; padding: 10px 0; border-top: 1px solid var(--glass-pill-edge); scrollbar-width: none; }
+.sb-rail-agents::-webkit-scrollbar { display: none; }
+.sb-rail-agent { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; transition: background-color var(--dur) var(--ease); }
+.sb-rail-agent:hover { background: var(--glass-pill-hover); }
+.sb-rail-agent .bot-avatar { transition: transform var(--dur) var(--ease); }
+.sb-rail-agent:hover .bot-avatar { transform: translateY(-1px); }
+.sb-rail-agent.lead { width: 40px; height: 40px; margin-bottom: 4px; background: var(--glass-pill-hover); box-shadow: inset 0 0 0 1px var(--glass-pill-edge); }
+.sb-rail-agent.active, .sb-rail-agent.active:hover { background: var(--glass-pill); box-shadow: inset 0 0 0 1px var(--glass-pill-edge), inset 0 1px 0 var(--glass-pill-highlight); }
+.sb-rail-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 8px 0 10px; border-top: 1px solid var(--glass-pill-edge); }
+.sb-rail-coffee.on, .sb-rail-coffee.on:hover { color: var(--primary); }
+.sb-rail-me { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; }
+.sb-rail-me:hover, .sb-rail-me.active { background: var(--glass-pill-hover); }
+@media (prefers-reduced-motion: reduce) { .sb-rail-agent:hover .bot-avatar { transform: none; } }
+
+/* ---------- "Agentik" switcher menu: wide enough, opaque, shortcuts on the right ---------- */
+.sb-space-menu { z-index: 90; right: auto; min-width: 264px; width: max-content; max-width: 320px; padding: 5px; border-radius: 14px; background: var(--popover); border: 1px solid var(--glass-pill-edge); box-shadow: var(--shadow-menu); }
+.sb-space-menu .popover-item { gap: 10px; padding: 7px 10px; border-radius: 9px; }
+.sb-space-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sb-space-menu kbd { flex: none; margin-left: 16px; font-family: var(--font-sans); font-size: var(--text-2xs); letter-spacing: 0.02em; color: var(--label); }
+
+/* Coffee mode walker: still and grey when off; when on, accent colour (set by .on) and a soft walk loop */
+.walker .walker-leg, .walker .walker-arm { transform-box: view-box; }
+.walker .walker-leg { transform-origin: 11.2px 14px; }
+.walker .walker-arm { transform-origin: 12.4px 9.6px; }
+.walker .walker-leg.a { transform: rotate(-20deg); }
+.walker .walker-leg.b { transform: rotate(18deg); }
+.walker .walker-arm.a { transform: rotate(26deg); }
+.walker .walker-arm.b { transform: rotate(-30deg); }
+.walker.walking .walker-leg.a, .walker.walking .walker-arm.b { animation: walker-swing-a 1.1s ease-in-out infinite; }
+.walker.walking .walker-leg.b, .walker.walking .walker-arm.a { animation: walker-swing-b 1.1s ease-in-out infinite; }
+.walker.walking .walker-arm.b { animation-name: walker-arm-a; }
+.walker.walking .walker-arm.a { animation-name: walker-arm-b; }
+@keyframes walker-swing-a { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(18deg); } }
+@keyframes walker-swing-b { 0%, 100% { transform: rotate(18deg); } 50% { transform: rotate(-20deg); } }
+@keyframes walker-arm-a { 0%, 100% { transform: rotate(-30deg); } 50% { transform: rotate(26deg); } }
+@keyframes walker-arm-b { 0%, 100% { transform: rotate(26deg); } 50% { transform: rotate(-30deg); } }
+@media (prefers-reduced-motion: reduce) { .walker.walking .walker-leg, .walker.walking .walker-arm { animation: none; } }
+/* the open switcher menu stays above the sidebar resize handle */
+.sb:has(.sb-space-menu) { z-index: 95; }
+.sb-inner:has(.sb-space-menu) { z-index: 11; overflow: visible; }
+
+/* status pills: neutral text, colour only on the dot (or the check) */
+.mission.waiting .mission-state, .mission.error .mission-state { color: var(--foreground); }
+.mission.waiting .mission-dot { background: var(--yellow-400); }
+.mission.error .mission-dot { background: var(--danger-fg); animation: none; }
+.sb-account .sb-pill.error { color: var(--label); }

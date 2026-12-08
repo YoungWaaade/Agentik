@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { LuPanelLeft, LuPanelLeftClose, LuPanelLeftOpen, LuArrowLeft, LuArrowRight, LuPlus, LuSearch, LuBrain, LuHistory, LuBot, LuCalendarClock, LuHouse, LuSquarePen, LuChevronsUpDown, LuSettings, LuFolderPlus, LuTerminal, LuGitBranch, LuCoffee } from 'react-icons/lu';
+import { LuPanelLeft, LuPanelLeftClose, LuPanelLeftOpen, LuArrowLeft, LuArrowRight, LuPlus, LuSearch, LuBrain, LuHistory, LuBot, LuCalendarClock, LuHouse, LuSquarePen, LuChevronsUpDown, LuSettings, LuFolderPlus, LuTerminal, LuGitBranch } from 'react-icons/lu';
 import { HiChevronRight, HiMiniPlus, HiMiniXMark } from 'react-icons/hi2';
 import { VscNewFolder, VscFolderOpened, VscListFilter, VscGithubAlt } from 'react-icons/vsc';
 import { WorkspaceIcon, ProjectThumbnail, DiffStats } from './ui.jsx';
@@ -7,6 +7,7 @@ import { api, STATUS } from '../api.js';
 import { useChatBadges } from '../chatStore.js';
 import BotAvatar from './BotAvatar.jsx';
 import AgentikLogo from './AgentikLogo.jsx';
+import WalkerIcon from './WalkerIcon.jsx';
 import { compactCount, ratio, pulse } from '../stats.js';
 
 const DND_TYPE = 'application/x-supersept-workspace';
@@ -171,25 +172,33 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
   );
 
   if (collapsed) {
+    const agents = [...(data.agents || []).filter((a) => a.manager), ...(data.agents || []).filter((a) => !a.manager)];
     return (
       <aside className="sb collapsed" style={{ width: COLLAPSED_WIDTH }}>
         <div className="sb-inner">
           <div className="sb-header">
-            <div className="sb-toprow">
-              <button className="sb-iconbtn size-8" title="Afficher la sidebar" onClick={() => setCollapsed(false)}><LuPanelLeftOpen size={16} strokeWidth={1.5} /></button>
-            </div>
-            <button className="sb-rail-btn" title="Nouvel espace de travail" onClick={() => onNew()}><span className="sb-plusbox"><LuPlus size={12} strokeWidth={2} /></span></button>
-            <button className="sb-rail-btn" title="Rechercher (⌘K)" onClick={onSearch}><LuSearch size={16} strokeWidth={1.5} /></button>
+            <button className="sb-rail-logo" title="Afficher la barre latérale" aria-label="Afficher la barre latérale" onClick={() => setCollapsed(false)}>
+              <AgentikLogo size={20} className="sb-rail-logo-mark" />
+              <LuPanelLeftOpen size={16} strokeWidth={1.5} className="sb-rail-logo-open" />
+            </button>
+            <button className="sb-rail-btn" title="Nouveau (⌘N)" onClick={() => onNew()}><LuSquarePen size={16} strokeWidth={1.5} /></button>
             {NAV.map(({ kind, label, Icon }, i) => (
               <button key={kind} className={`sb-rail-btn ${route.kind === kind ? 'active' : ''}`} title={`${label} (⌘${i + 1})`} onClick={() => go({ kind })}><Icon size={16} strokeWidth={1.5} /></button>
             ))}
           </div>
-          <div className="sb-scroll">
-            {[...sessions, ...projects.flatMap((p) => visible.filter((w) => w.project_id === p.id))].map((w) => (
-              <button key={w.id} className={`sb-rail-btn ${activeWs === w.id ? 'active' : ''}`} title={w.name} onClick={() => go({ kind: 'ws', id: w.id })}>
-                <WorkspaceIcon ws={w} active={activeWs === w.id} />
+          <div className="sb-scroll sb-rail-agents">
+            {agents.map((a) => (
+              <button key={a.slug} className={`sb-rail-agent ${a.manager ? 'lead' : ''} ${route.kind === 'agent' && route.id === a.slug ? 'active' : ''}`}
+                title={a.manager ? `${a.label} · Cheffe d’équipe` : a.label} aria-label={a.label} onClick={() => go({ kind: 'agent', id: a.slug })}>
+                <BotAvatar spec={a.avatar} seed={a.slug} size={a.manager ? 26 : 22} running={badges.busy(a.slug)} />
               </button>
             ))}
+          </div>
+          <div className="sb-rail-foot">
+            <CoffeeSwitch compact />
+            <button className={`sb-rail-me ${route.kind === 'settings' ? 'active' : ''}`} title={`${me?.name || 'Agentik'} · Réglages`} onClick={() => go({ kind: 'settings' })}>
+              <span className="sb-avatar">{initials(me?.name)}</span>
+            </button>
           </div>
         </div>
       </aside>
@@ -214,7 +223,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
           <nav className="sb-navlist">
             <button className="sb-nav" onClick={() => onNew()}>
               <LuSquarePen className="sb-nav-icon" size={16} />
-              <span className="sb-nav-label">Nouvel espace de travail</span>
+              <span className="sb-nav-label">Nouveau</span>
               <kbd className="sb-kbd">⌘N</kbd>
             </button>
             {NAV.map(({ kind, label, Icon }, i) => (
@@ -458,12 +467,12 @@ function SpaceMenu({ onNew, onSearch, onAddProject, onSettings, onCollapse }) {
       </button>
       {open && (
         <div className="popover sb-space-menu">
-          <button className="popover-item" onClick={pick(onNew)}><LuSquarePen size={15} /> Nouvel espace de travail <kbd>⌘N</kbd></button>
-          <button className="popover-item" onClick={pick(onSearch)}><LuSearch size={15} /> Rechercher <kbd>⌘K</kbd></button>
-          <button className="popover-item" onClick={pick(() => onAddProject('folder'))}><LuFolderPlus size={15} /> Ajouter un projet</button>
+          <button className="popover-item" onClick={pick(onNew)}><LuSquarePen size={15} /><span className="sb-space-menu-label">Nouveau</span><kbd>⌘N</kbd></button>
+          <button className="popover-item" onClick={pick(onSearch)}><LuSearch size={15} /><span className="sb-space-menu-label">Rechercher</span><kbd>⌘K</kbd></button>
+          <button className="popover-item" onClick={pick(() => onAddProject('folder'))}><LuFolderPlus size={15} /><span className="sb-space-menu-label">Ajouter un projet</span></button>
           <div className="popover-sep" />
-          <button className="popover-item" onClick={pick(onSettings)}><LuSettings size={15} /> Réglages <kbd>⌘,</kbd></button>
-          <button className="popover-item" onClick={pick(onCollapse)}><LuPanelLeftClose size={15} /> Masquer la barre latérale</button>
+          <button className="popover-item" onClick={pick(onSettings)}><LuSettings size={15} /><span className="sb-space-menu-label">Réglages</span><kbd>⌘,</kbd></button>
+          <button className="popover-item" onClick={pick(onCollapse)}><LuPanelLeftClose size={15} /><span className="sb-space-menu-label">Masquer la barre latérale</span></button>
         </div>
       )}
     </div>
@@ -526,7 +535,7 @@ function Rings({ workspaces, projects }) {
 }
 
 // Coffee mode: keeps the Mac awake (server/coffee.js runs caffeinate) so the agents keep working.
-function CoffeeSwitch() {
+function CoffeeSwitch({ compact = false }) {
   const [c, setC] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -547,10 +556,17 @@ function CoffeeSwitch() {
     : c.error && on ? `Coffee mode : ${c.error}`
     : on ? 'Coffee mode activé : le Mac ne se met pas en veille, les agents et les sessions continuent de tourner'
     : 'Coffee mode : empêche le Mac (et l\'écran) de se mettre en veille tant que c\'est activé';
+  if (compact) {
+    return (
+      <button className={`sb-rail-btn sb-rail-coffee ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label="Coffee mode" title={title} disabled={!c.available} onClick={toggle}>
+        <WalkerIcon size={17} walking={on} />
+      </button>
+    );
+  }
   return (
     <div className={`sb-coffee ${on ? 'on' : ''} ${!c.available ? 'off-mac' : ''}`} role="switch" aria-checked={on} tabIndex={0} title={title}
       onClick={toggle} onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), toggle())}>
-      <LuCoffee className="sb-coffee-icon" size={15} />
+      <WalkerIcon className="sb-coffee-icon" size={16} walking={on} />
       <span className="sb-coffee-label">Coffee mode</span>
       {on && c.error && <span className="sb-coffee-warn">!</span>}
       <span className="sb-switch" aria-hidden="true"><span className="sb-switch-knob" /></span>

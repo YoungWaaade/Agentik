@@ -59,7 +59,7 @@ export default function MissionStrip({ agent, conversation, go }) {
               {m.state === 'running' ? <span className="mission-dots"><span /><span /><span /></span>
                 : m.state === 'waiting' ? <><span className="mission-dot" />en attente</>
                 : m.state === 'done' ? <LuCheck size={12} />
-                : 'erreur'}
+                : <><span className="mission-dot" />erreur</>}
             </span>
             {m.state === 'error' && (
               <button className="mission-dismiss" title="Masquer" onClick={(e) => { e.stopPropagation(); dismissed.add(`${m.key}:${m.since}`); tick((n) => n + 1); }}><LuX size={10} /></button>
