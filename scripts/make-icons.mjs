@@ -1,4 +1,5 @@
-// Builds every app icon in public/ from scripts/icon-source.png (square, black full-bleed background):
+// Builds every app icon in public/ from scripts/icon-source.png (square, black full-bleed background,
+// rendered from the white logo scripts/icon-source.svg at 60% of the side, so a 20% margin all round):
 // favicons (png 16/32/48 + .ico), apple-touch-icon 180, PWA 192/512 and a maskable 512.
 // Usage: node scripts/make-icons.mjs   (macOS: resizing is done by sips)
 import fs from 'node:fs';

@@ -6,6 +6,7 @@ import { VscFolderOpened } from 'react-icons/vsc';
 import { api, ago } from '../api.js';
 import { ProjectThumbnail } from './ui.jsx';
 import BotAvatar from './BotAvatar.jsx';
+import AgentikLogo from './AgentikLogo.jsx';
 import { AgentIcon } from './AgentsPage.jsx';
 
 const PLACEHOLDERS = [
@@ -22,24 +23,6 @@ const SUGGESTIONS = [
 ];
 const MODELS = [['', 'Modèle par défaut'], ['fable', 'Fable'], ['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku']];
 const EFFORTS = [['', 'Effort par défaut'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'xHigh'], ['max', 'Max']];
-
-// Own pixel mark in Superset's style: "[AK]" on a 15×6 grid.
-const MARK = [
-  'XX..X..X..X.XX.',
-  'X..X.X.X.X...X.',
-  'X..X.X.XX....X.',
-  'X..XXX.XX....X.',
-  'X..X.X.X.X...X.',
-  'XX.X.X.X..X.XX.',
-];
-function PixelMark() {
-  const cell = 9.0909;
-  return (
-    <svg className="nws-logo" viewBox={`0 0 ${15 * cell} ${6 * cell}`} fill="currentColor" aria-hidden="true">
-      {MARK.flatMap((row, y) => [...row].map((c, x) => (c === 'X' ? <rect key={`${x}-${y}`} x={x * cell} y={y * cell} width={cell + 0.02} height={cell + 0.02} /> : null)))}
-    </svg>
-  );
-}
 
 // Upward-opening menu anchored to its trigger (the composer sits at the bottom of the screen).
 function Menu({ open, onClose, className = '', children }) {
@@ -178,7 +161,7 @@ export default function NewWorkspacePage({ projects, agents = [], initialProject
       </div>
 
       <div className="nws-hero">
-        <PixelMark />
+        <AgentikLogo className="nws-logo" size={40} />
         <h1 className="nws-title">Que construisons-nous ensuite ?</h1>
         <span className="nws-star-wrap">
           <button className="nws-star" onClick={() => go({ kind: 'history' })}><LuHistory size={14} /> <span>REPRENDRE UNE CONVERSATION</span></button>

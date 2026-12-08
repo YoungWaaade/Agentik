@@ -6,6 +6,7 @@ import { WorkspaceIcon, ProjectThumbnail, DiffStats } from './ui.jsx';
 import { api, STATUS } from '../api.js';
 import { useChatBadges } from '../chatStore.js';
 import BotAvatar from './BotAvatar.jsx';
+import AgentikLogo from './AgentikLogo.jsx';
 import { compactCount, ratio, pulse } from '../stats.js';
 
 const DND_TYPE = 'application/x-supersept-workspace';
@@ -451,7 +452,7 @@ function SpaceMenu({ onNew, onSearch, onAddProject, onSettings, onCollapse }) {
   return (
     <div className="sb-space-wrap" ref={ref}>
       <button className={`sb-space ${open ? 'on' : ''}`} onClick={() => setOpen(!open)}>
-        <img src="/icon-192.png" alt="" />
+        <AgentikLogo size={20} className="sb-space-logo" />
         <span className="sb-space-name">Agentik</span>
         <LuChevronsUpDown size={14} className="sb-space-chevron" />
       </button>

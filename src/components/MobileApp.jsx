@@ -4,6 +4,7 @@ import { THEME_PREFS, setThemePref, useThemePref } from '../theme.js';
 import { api, ago, STATUS } from '../api.js';
 import { TasksScreen } from './TasksPage.jsx';
 import AccentPicker from './AccentPicker.jsx';
+import AgentikLogo from './AgentikLogo.jsx';
 import Terminal, { sendInput, restartTerminal } from './Terminal.jsx';
 import { StatusIndicator, ProjectThumbnail, DiffStats, TrustAsk } from './ui.jsx';
 import { SpinCircle } from './TakenPill.jsx';
@@ -63,7 +64,7 @@ function ListScreen({ data, projectsById, go, connected }) {
   return (
     <>
       <header className="m-head">
-        <h1><img className="m-logo" src="/icon-192.png" alt="" />Agentik</h1>
+        <h1><AgentikLogo className="m-logo" size={22} />Agentik</h1>
         <span className={`m-conn ${connected ? 'on' : ''}`} title={connected ? 'Connecté au Mac' : 'Mac injoignable'} />
         <button className={`m-iconbtn ${colors ? 'on' : ''}`} onClick={() => setColors((v) => !v)} aria-label="Couleur d'accent" aria-expanded={colors}><LuPalette size={19} /></button>
         <ThemeButton />
