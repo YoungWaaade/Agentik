@@ -2023,3 +2023,19 @@ h1, h2, h3, strong { font-weight: 500; }
 .sb-coffee.on .sb-switch-knob { transform: translateX(12px); background: var(--on-accent, var(--background)); opacity: 1; }
 .sb-coffee:focus-visible { outline: 2px solid rgba(var(--fg-rgb), 0.22); outline-offset: 1px; }
 .sb-footer { margin-top: 6px; }
+
+/* ---------- agents back in a grid of 3, in glass ---------- */
+.sb-agents { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 0; }
+.sb-agent-tile { position: relative; flex-direction: column; justify-content: flex-start; align-items: center; gap: 4px; width: auto; min-width: 0; padding: 7px 2px 6px; border-radius: 12px; background: transparent; box-shadow: none; }
+.sb-agent-tile:hover { background: var(--glass-pill-hover); }
+.sb-agent-tile.active, .sb-agent-tile.active:hover, .sb-agent-tile.lead.active, .sb-agent-tile.lead.active:hover { background: var(--glass-pill); box-shadow: inset 0 0 0 1px var(--glass-pill-edge), inset 0 1px 0 var(--glass-pill-highlight); }
+.sb-agent-tile:hover .bot-avatar { transform: translateY(-1px); }
+.sb-agent-bot { position: relative; display: flex; }
+.sb-agent-name { width: 100%; font-size: 11.5px; font-weight: 400; line-height: 14px; text-align: center; color: var(--fg-80); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-agent-tile.active .sb-agent-name { color: var(--foreground); }
+.sb-agent-tile.lead { grid-column: 1 / -1; flex-direction: row; gap: 10px; margin-bottom: 4px; padding: 7px 10px; background: var(--glass-pill-hover); box-shadow: inset 0 0 0 1px var(--glass-pill-edge); }
+.sb-agent-tile.lead:hover { background: var(--glass-pill); }
+.sb-agent-lead-text { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
+.sb-agent-lead-text .sb-agent-name { width: auto; font-size: 13px; font-weight: 500; line-height: 17px; text-align: left; color: var(--foreground); }
+.sb-agent-role { font-size: var(--text-2xs); line-height: 14px; color: var(--label); }
+.sb-agent-badge { top: -4px; right: -8px; transform: none; }
