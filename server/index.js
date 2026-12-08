@@ -23,6 +23,7 @@ import { promptTracker, reportTargets, typedByUser } from './reports.js';
 import { makeUpdater, describe as describeUpdate, BOOT_ID } from './update.js';
 import { keyedQueue } from './queue.js';
 import * as lifecycle from './lifecycle.js';
+import { makeCoffee } from './coffee.js';
 import * as integrations from './integrations.js';
 import { isRAS } from '../src/ras.js';
 import { addDirAsked, isFolderTrustAsked, squashScreen } from './trust.js';
@@ -184,8 +185,12 @@ function systemPrompt(ws, project) {
   ].filter(Boolean).join('\n');
 }
 
+// Coffee mode (coffee.js): caffeinate keeps the Mac awake while it is on.
+const coffee = makeCoffee({ file: path.join(HUB_DIR, 'coffee.json'), onChange: (c) => broadcast({ type: 'coffee', coffee: c }) });
+
 let shuttingDown = false;
-for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => { shuttingDown = true; process.exit(0); });
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => { shuttingDown = true; coffee.shutdown(); process.exit(0); });
+process.on('exit', () => coffee.shutdown());
 
 // Workspaces whose next launch must fork the resumed conversation instead of continuing it.
 const forkPending = new Set();
@@ -1694,6 +1699,11 @@ setInterval(() => lifecycleTick().catch(() => {}), 10 * 60_000);
 let capTimer = null;
 const checkCap = () => { clearTimeout(capTimer); capTimer = setTimeout(() => lifecycleTick().catch(() => {}), 5000); };
 
+app.get('/api/coffee', (req, res) => res.json(coffee.state()));
+app.put('/api/coffee', (req, res) => {
+  try { res.json(coffee.set(!!req.body?.on)); } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+});
+
 app.get('/api/sessions-lifecycle', (req, res) => res.json(sessionsCfg.get()));
 app.put('/api/sessions-lifecycle', wrap(async (req, res) => {
   const c = sessionsCfg.set(req.body || {});
@@ -1715,6 +1725,7 @@ integrations.init({ claude: CLAUDE, env: () => childEnv({}) });
 initChat({ claude: CLAUDE, port: PORT, get userName() { return onboarding.firstName() || fullName || os.userInfo().username; }, broadcast, env: () => childEnv({}) });
 
 server.listen(PORT, remote.listenHost(), () => {
+  coffee.init();
   console.log(`Agentik → http://localhost:${PORT}${remote.enabled() ? ' (accès téléphone activé)' : ''}`);
   // Chat agents whose turn was cut by the restart pick up where they were.
   resumeInterrupted();

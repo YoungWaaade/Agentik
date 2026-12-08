@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LuPanelLeft, LuPanelLeftClose, LuPanelLeftOpen, LuArrowLeft, LuArrowRight, LuPlus, LuSearch, LuBrain, LuHistory, LuBot, LuCalendarClock, LuHouse, LuSquarePen, LuChevronsUpDown, LuSettings, LuFolderPlus, LuTerminal, LuGitBranch } from 'react-icons/lu';
+import { LuPanelLeft, LuPanelLeftClose, LuPanelLeftOpen, LuArrowLeft, LuArrowRight, LuPlus, LuSearch, LuBrain, LuHistory, LuBot, LuCalendarClock, LuHouse, LuSquarePen, LuChevronsUpDown, LuSettings, LuFolderPlus, LuTerminal, LuGitBranch, LuCoffee } from 'react-icons/lu';
 import { HiChevronRight, HiMiniPlus, HiMiniXMark } from 'react-icons/hi2';
 import { VscNewFolder, VscFolderOpened, VscListFilter, VscGithubAlt } from 'react-icons/vsc';
 import { WorkspaceIcon, ProjectThumbnail, DiffStats } from './ui.jsx';
@@ -14,6 +14,9 @@ const DEFAULT_WIDTH = 271;
 const MIN_WIDTH = 220;
 const MAX_WIDTH = 400;
 const COLLAPSED_WIDTH = 52;
+
+// Coffee mode state pushed by the server (App.jsx relays the 'coffee' event).
+export const COFFEE_EVENT = 'agentik-coffee';
 
 // Main screens; ⌘1…⌘5 go to them (App.jsx).
 export const NAV = [
@@ -293,6 +296,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
           </div>
         </div>
 
+        <CoffeeSwitch />
         <footer className="sb-footer">
           <button className="sb-account" onClick={() => go({ kind: 'settings' })}>
             <span className="sb-avatar">{initials(me?.name)}</span>
@@ -459,6 +463,39 @@ function SpaceMenu({ onNew, onSearch, onAddProject, onSettings, onCollapse }) {
           <button className="popover-item" onClick={pick(onCollapse)}><LuPanelLeftClose size={15} /> Masquer la barre latérale</button>
         </div>
       )}
+    </div>
+  );
+}
+
+// Coffee mode: keeps the Mac awake (server/coffee.js runs caffeinate) so the agents keep working.
+function CoffeeSwitch() {
+  const [c, setC] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api.get('/api/coffee').then(setC).catch(() => {});
+    const on = (e) => setC(e.detail);
+    addEventListener(COFFEE_EVENT, on);
+    return () => removeEventListener(COFFEE_EVENT, on);
+  }, []);
+  if (!c) return null;
+  const on = !!c.on;
+  const toggle = () => {
+    if (busy || !c.available) return;
+    setBusy(true);
+    setC({ ...c, on: !on });
+    api.put('/api/coffee', { on: !on }).then(setC).catch((e) => { setC(c); alert(e.message); }).finally(() => setBusy(false));
+  };
+  const title = !c.available ? 'Le Coffee mode ne marche que sur macOS'
+    : c.error && on ? `Coffee mode : ${c.error}`
+    : on ? 'Coffee mode activé : le Mac ne se met pas en veille, les agents et les sessions continuent de tourner'
+    : 'Coffee mode : empêche le Mac (et l\'écran) de se mettre en veille tant que c\'est activé';
+  return (
+    <div className={`sb-coffee ${on ? 'on' : ''} ${!c.available ? 'off-mac' : ''}`} role="switch" aria-checked={on} tabIndex={0} title={title}
+      onClick={toggle} onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), toggle())}>
+      <LuCoffee className="sb-coffee-icon" size={15} />
+      <span className="sb-coffee-label">Coffee mode</span>
+      {on && c.error && <span className="sb-coffee-warn">!</span>}
+      <span className="sb-switch" aria-hidden="true"><span className="sb-switch-knob" /></span>
     </div>
   );
 }

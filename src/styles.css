@@ -2007,3 +2007,19 @@ h1, h2, h3, strong { font-weight: 500; }
 .sb-zone { flex: 1 1 0; min-height: 210px; overflow-y: auto; scrollbar-width: none; padding-bottom: 6px; }
 .sb-zone::-webkit-scrollbar, .sb-scroll > .sb-section:first-child::-webkit-scrollbar { display: none; }
 .sb-toprow .sb-space { gap: 8px; }
+
+/* Coffee mode switch, a glass row above the user block */
+.sb-coffee { display: flex; align-items: center; gap: 9px; height: 34px; margin: 6px 8px 0; padding: 0 8px 0 12px; border-radius: 12px; font-size: var(--text-sm); color: var(--muted-foreground); cursor: pointer; user-select: none; background: var(--glass-pill-hover); box-shadow: inset 0 0 0 1px var(--glass-pill-edge); transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease); }
+.sb-coffee:hover { background: var(--glass-pill); color: var(--foreground); }
+.sb-coffee.off-mac { opacity: 0.5; cursor: default; }
+.sb-coffee-icon { flex: none; color: var(--label); transition: color var(--dur) var(--ease); }
+.sb-coffee.on { color: var(--foreground); }
+.sb-coffee.on .sb-coffee-icon { color: var(--primary); }
+.sb-coffee-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-coffee-warn { font-size: var(--text-2xs); font-weight: 600; color: var(--danger-fg); }
+.sb-switch { position: relative; width: 30px; height: 18px; flex: none; border-radius: 999px; background: rgba(var(--fg-rgb), 0.12); box-shadow: inset 0 0 0 1px var(--glass-pill-edge); transition: background-color 200ms var(--ease); }
+.sb-switch-knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--foreground); opacity: 0.85; box-shadow: 0 1px 2px rgba(var(--bg-rgb), 0.4); transition: transform 200ms var(--ease-out), background-color 200ms var(--ease); }
+.sb-coffee.on .sb-switch { background: var(--primary); }
+.sb-coffee.on .sb-switch-knob { transform: translateX(12px); background: var(--on-accent, var(--background)); opacity: 1; }
+.sb-coffee:focus-visible { outline: 2px solid rgba(var(--fg-rgb), 0.22); outline-offset: 1px; }
+.sb-footer { margin-top: 6px; }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, wsUrl, STATUS } from './api.js';
-import Sidebar, { NAV } from './components/Sidebar.jsx';
+import Sidebar, { NAV, COFFEE_EVENT } from './components/Sidebar.jsx';
 import WorkspaceView from './components/WorkspaceView.jsx';
 import Board from './components/Board.jsx';
 import ProjectMenu from './components/ProjectMenu.jsx';
@@ -78,6 +78,7 @@ export default function App() {
         const m = JSON.parse(e.data);
         if (m.type === 'reload') load();
         if (m.type === 'appearance') syncAccent(m.accent);
+        if (m.type === 'coffee') dispatchEvent(new CustomEvent(COFFEE_EVENT, { detail: m.coffee }));
         // Tasks page: a task ran / changed, or an agent started or finished working.
         if (m.type === 'schedules' || m.type === 'chat-busy') dispatchEvent(new Event(SCHEDULES_EVENT));
         if (m.type === 'chat' || m.type === 'chat-busy' || m.type === 'chat-reset' || m.type === 'chat-convs') onChatEvent(m);
