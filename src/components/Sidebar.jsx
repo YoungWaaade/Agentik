@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { LuPanelLeft, LuPanelLeftClose, LuPanelLeftOpen, LuArrowLeft, LuArrowRight, LuPlus, LuSearch, LuLayers, LuBrain, LuHistory, LuBot, LuCalendarClock } from 'react-icons/lu';
-import { HiChevronRight, HiMiniPlus, HiMiniXMark, HiOutlineCog6Tooth } from 'react-icons/hi2';
+import { LuPanelLeft, LuPanelLeftClose, LuPanelLeftOpen, LuArrowLeft, LuArrowRight, LuPlus, LuSearch, LuBrain, LuHistory, LuBot, LuCalendarClock, LuHouse, LuSquarePen, LuChevronsUpDown, LuSettings, LuFolderPlus, LuTerminal, LuGitBranch } from 'react-icons/lu';
+import { HiChevronRight, HiMiniPlus, HiMiniXMark } from 'react-icons/hi2';
 import { VscNewFolder, VscFolderOpened, VscListFilter, VscGithubAlt } from 'react-icons/vsc';
 import { WorkspaceIcon, ProjectThumbnail, DiffStats } from './ui.jsx';
-import { api } from '../api.js';
+import { api, STATUS } from '../api.js';
 import { useChatBadges } from '../chatStore.js';
 import BotAvatar from './BotAvatar.jsx';
 
@@ -15,13 +15,27 @@ const MIN_WIDTH = 220;
 const MAX_WIDTH = 400;
 const COLLAPSED_WIDTH = 52;
 
-const NAV = [
-  { kind: 'search', label: 'Rechercher', Icon: LuSearch, kbd: '⌘K' },
-  { kind: 'board', label: 'Espaces de travail', Icon: LuLayers },
+// Main screens; ⌘1…⌘5 go to them (App.jsx).
+export const NAV = [
+  { kind: 'board', label: 'Accueil', Icon: LuHouse },
   { kind: 'tasks', label: 'Tâches', Icon: LuCalendarClock },
   { kind: 'memory', label: 'Mémoire', Icon: LuBrain },
   { kind: 'history', label: 'Historique', Icon: LuHistory },
+  { kind: 'agents', label: 'Agents', Icon: LuBot },
 ];
+
+// "now", "5 min", "3 h", "hier", "4 j", "2 sem."
+function shortAgo(ts) {
+  const s = (Date.now() - ts) / 1000;
+  if (!ts || s < 60) return 'maintenant';
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h`;
+  if (s < 2 * 86400) return 'hier';
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)} j`;
+  if (s < 30 * 86400) return `${Math.floor(s / (7 * 86400))} sem.`;
+  return new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+const baseName = (p) => (p || '').replace(/\/+$/, '').split('/').pop();
 
 const SORTS = [
   ['manual', 'Ordre d\'ajout'],
@@ -147,8 +161,8 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
     onDragEnd: () => { setDragId(null); setDropTarget(null); },
   });
 
-  const row = (w) => (
-    <WorkspaceRow key={w.id} ws={w} active={activeWs === w.id} shortcut={shortcut.get(w.id)} dragging={dragId === w.id} dragProps={dragProps(w)} renaming={renamingId === w.id} onRename={() => setRenamingId(w.id)} onRenameDone={() => setRenamingId(null)} onClick={() => go({ kind: 'ws', id: w.id })} onClose={() => onCloseWorkspace(w)} onContextMenu={(e) => { e.preventDefault(); onContextMenu(w, e); }} />
+  const row = (w, project) => (
+    <WorkspaceRow key={w.id} ws={w} project={project} active={activeWs === w.id} shortcut={shortcut.get(w.id)} dragging={dragId === w.id} dragProps={dragProps(w)} renaming={renamingId === w.id} onRename={() => setRenamingId(w.id)} onRenameDone={() => setRenamingId(null)} onClick={() => go({ kind: 'ws', id: w.id })} onClose={() => onCloseWorkspace(w)} onContextMenu={(e) => { e.preventDefault(); onContextMenu(w, e); }} />
   );
 
   if (collapsed) {
@@ -160,8 +174,9 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
               <button className="sb-iconbtn size-8" title="Afficher la sidebar" onClick={() => setCollapsed(false)}><LuPanelLeftOpen size={16} strokeWidth={1.5} /></button>
             </div>
             <button className="sb-rail-btn" title="Nouvel espace de travail" onClick={() => onNew()}><span className="sb-plusbox"><LuPlus size={12} strokeWidth={2} /></span></button>
-            {NAV.map(({ kind, label, Icon }) => (
-              <button key={kind} className={`sb-rail-btn ${route.kind === kind ? 'active' : ''}`} title={label} onClick={() => (kind === 'search' ? onSearch() : go({ kind }))}><Icon size={16} strokeWidth={1.5} /></button>
+            <button className="sb-rail-btn" title="Rechercher (⌘K)" onClick={onSearch}><LuSearch size={16} strokeWidth={1.5} /></button>
+            {NAV.map(({ kind, label, Icon }, i) => (
+              <button key={kind} className={`sb-rail-btn ${route.kind === kind ? 'active' : ''}`} title={`${label} (⌘${i + 1})`} onClick={() => go({ kind })}><Icon size={16} strokeWidth={1.5} /></button>
             ))}
           </div>
           <div className="sb-scroll">
@@ -182,29 +197,32 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
         <div className="sb-header">
           <div className="sb-toprow">
             <span className="sb-spacer" />
-            <span className="sb-brand"><img src="/icon-192.png" alt="" />Agentik</span>
             <button className="sb-iconbtn size-8" title="Masquer la sidebar" onMouseEnter={() => setHoverToggle(true)} onMouseLeave={() => setHoverToggle(false)} onClick={() => setCollapsed(true)}>
               {hoverToggle ? <LuPanelLeftClose size={16} strokeWidth={1.5} /> : <LuPanelLeft size={16} strokeWidth={1.5} />}
             </button>
+            <span className="flex-1" />
             <div className="sb-navctl">
               <button className="sb-iconbtn size-7" title="Retour" onClick={() => history.back()}><LuArrowLeft size={16} strokeWidth={1.5} /></button>
               <button className="sb-iconbtn size-7" title="Suivant" onClick={() => history.forward()}><LuArrowRight size={16} strokeWidth={1.5} /></button>
             </div>
           </div>
 
-          <button className="sb-new" onClick={() => onNew()}>
-            <span className="sb-plusbox"><LuPlus size={12} strokeWidth={2} /></span>
-            <span className="sb-new-label">Nouvel espace de travail</span>
-            <kbd className="sb-kbd">⌘N</kbd>
-          </button>
+          <SpaceMenu onNew={() => onNew()} onSearch={onSearch} onAddProject={onAddProject} onSettings={() => go({ kind: 'settings' })} onCollapse={() => setCollapsed(true)} />
 
-          {NAV.map(({ kind, label, Icon, kbd }) => (
-            <button key={kind} className={`sb-nav ${route.kind === kind ? 'active' : ''}`} onClick={() => (kind === 'search' ? onSearch() : go({ kind }))}>
-              <Icon className="sb-nav-icon" size={16} strokeWidth={1.5} />
-              <span className="sb-nav-label">{label}</span>
-              {kbd && <kbd className="sb-kbd">{kbd}</kbd>}
+          <nav className="sb-navlist">
+            <button className="sb-nav" onClick={() => onNew()}>
+              <LuSquarePen className="sb-nav-icon" size={16} />
+              <span className="sb-nav-label">Nouvel espace de travail</span>
+              <kbd className="sb-kbd">⌘N</kbd>
             </button>
-          ))}
+            {NAV.map(({ kind, label, Icon }, i) => (
+              <button key={kind} className={`sb-nav ${route.kind === kind ? 'active' : ''}`} onClick={() => go({ kind })}>
+                <Icon className="sb-nav-icon" size={16} />
+                <span className="sb-nav-label">{label}</span>
+                <kbd className="sb-kbd">⌘{i + 1}</kbd>
+              </button>
+            ))}
+          </nav>
         </div>
 
         <div className="sb-scroll">
@@ -227,7 +245,17 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
             <SectionHeader label="Sessions" closed={closedSections.sessions} onToggle={() => setClosedSections({ ...closedSections, sessions: !closedSections.sessions })}>
               <button className="sb-iconbtn size-6" title="Nouvelle session" onClick={onNewSession}><LuPlus size={14} /></button>
             </SectionHeader>
-            {!closedSections.sessions && sessions.map(row)}
+            {!closedSections.sessions && (
+              <>
+                <button className="sb-search" onClick={onSearch}>
+                  <LuSearch size={14} />
+                  <span className="sb-search-label">Rechercher ou lancer une commande</span>
+                  <kbd className="sb-kbd visible">⌘K</kbd>
+                </button>
+                {sessions.map((w) => row(w))}
+                {!sessions.length && <div className="sb-empty"><LuTerminal size={14} /> Aucune session hors projet</div>}
+              </>
+            )}
           </div>
 
           <SectionHeader label="Projets" closed={closedSections.projects} onToggle={() => setClosedSections({ ...closedSections, projects: !closedSections.projects })}>
@@ -260,7 +288,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
                     <button title="Nouvel espace de travail" onClick={(e) => { e.stopPropagation(); onNew(p.id); }}><HiMiniPlus size={16} /></button>
                   </span>
                 </div>
-                {open && <div className="sb-project-children">{list.map(row)}</div>}
+                {open && <div className="sb-project-children">{list.map((w) => row(w, p))}</div>}
               </div>
             );
           })}
@@ -269,13 +297,15 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
         <footer className="sb-footer">
           <button className="sb-account" onClick={() => go({ kind: 'settings' })}>
             <span className="sb-avatar">{initials(me?.name)}</span>
-            <span className="sb-account-name">{me?.name || 'Agentik'}</span>
+            <span className="sb-account-text">
+              <span className="sb-account-name">{me?.name || 'Agentik'}</span>
+              <span className={`sb-pill ${connected ? '' : 'error'}`} title={connected ? 'Serveur local connecté — les sessions tournent' : 'Serveur local injoignable'}>
+                <span className="sb-pill-dot" />
+                <span>{connected ? 'connecté' : 'hors ligne'}</span>
+              </span>
+            </span>
           </button>
-          <span className={`sb-pill ${connected ? '' : 'error'}`} title={connected ? 'Serveur local connecté — les sessions tournent' : 'Serveur local injoignable'}>
-            {connected ? <span className="sb-pill-dot" /> : null}
-            <span>{connected ? 'connecté' : '↻ hors ligne'}</span>
-          </span>
-          <button className={`sb-iconbtn size-8 ${route.kind === 'settings' ? 'on' : ''}`} title="Réglages" onClick={() => go({ kind: 'settings' })}><HiOutlineCog6Tooth size={14} /></button>
+          <button className={`sb-iconbtn size-8 ${route.kind === 'settings' ? 'on' : ''}`} title="Réglages" onClick={() => go({ kind: 'settings' })}><LuSettings size={15} /></button>
         </footer>
       </div>
       <ResizeHandle width={width} setWidth={setWidth} />
@@ -349,7 +379,7 @@ function SortButton({ sort, setSort }) {
   );
 }
 
-function WorkspaceRow({ ws, active, shortcut, onClick, onClose, onContextMenu, dragging, dragProps, renaming, onRename, onRenameDone }) {
+function WorkspaceRow({ ws, project, active, shortcut, onClick, onClose, onContextMenu, dragging, dragProps, renaming, onRename, onRenameDone }) {
   const input = useRef(null);
   const openedAt = useRef(0);
   useEffect(() => {
@@ -369,15 +399,20 @@ function WorkspaceRow({ ws, active, shortcut, onClick, onClose, onContextMenu, d
   return (
     <div ref={ref} className={`sb-ws ${active ? 'active' : ''} ${dragging ? 'dragging' : ''}`} {...dragProps} draggable={!renaming}>
       <div className="sb-ws-inner" role="button" onClick={onClick} onContextMenu={onContextMenu} title={ws.cwd}>
-        <span className="sb-ws-icon"><WorkspaceIcon ws={ws} active={active} /></span>
+        <span className="sb-ws-icon">
+          {project ? <ProjectThumbnail project={project} size={16} /> : <LuTerminal size={14} />}
+        </span>
         <div className="sb-ws-grid">
-          {renaming ? (
-            <input ref={input} className="sb-ws-rename" defaultValue={ws.name}
-              onClick={(e) => e.stopPropagation()} onBlur={() => (Date.now() - openedAt.current < 400 ? input.current?.focus() : save())}
-              onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') onRenameDone(); }} />
-          ) : (
-            <span className="sb-ws-name fade-r" onDoubleClick={(e) => { e.stopPropagation(); onRename(); }} title="Double-clic pour renommer">{ws.name || ws.branch}</span>
-          )}
+          <span className="sb-ws-line">
+            <span className={`sb-ws-dot ${ws.status}`} title={STATUS[ws.status]?.label} />
+            {renaming ? (
+              <input ref={input} className="sb-ws-rename" defaultValue={ws.name}
+                onClick={(e) => e.stopPropagation()} onBlur={() => (Date.now() - openedAt.current < 400 ? input.current?.focus() : save())}
+                onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') onRenameDone(); }} />
+            ) : (
+              <span className="sb-ws-name fade-r" onDoubleClick={(e) => { e.stopPropagation(); onRename(); }} title="Double-clic pour renommer">{ws.name || ws.branch}</span>
+            )}
+          </span>
           <span className="sb-ws-right">
             {active && <DiffStats stats={ws.stats} active />}
             <span className="sb-ws-hover">
@@ -387,8 +422,44 @@ function WorkspaceRow({ ws, active, shortcut, onClick, onClose, onContextMenu, d
               )}
             </span>
           </span>
+          <span className="sb-ws-sub">
+            {project && ws.branch ? <><LuGitBranch size={11} /> {ws.branch}</> : (STATUS[ws.status]?.label || baseName(ws.cwd))}
+            {' · '}{shortAgo(ws.updated_at)}
+          </span>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Top of the sidebar, like a workspace switcher: the app, and a menu of real actions.
+function SpaceMenu({ onNew, onSearch, onAddProject, onSettings, onCollapse }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    addEventListener('mousedown', close);
+    return () => removeEventListener('mousedown', close);
+  }, [open]);
+  const pick = (f) => () => { setOpen(false); f(); };
+  return (
+    <div className="sb-space-wrap" ref={ref}>
+      <button className={`sb-space ${open ? 'on' : ''}`} onClick={() => setOpen(!open)}>
+        <img src="/icon-192.png" alt="" />
+        <span className="sb-space-name">Agentik</span>
+        <LuChevronsUpDown size={14} className="sb-space-chevron" />
+      </button>
+      {open && (
+        <div className="popover sb-space-menu">
+          <button className="popover-item" onClick={pick(onNew)}><LuSquarePen size={15} /> Nouvel espace de travail <kbd>⌘N</kbd></button>
+          <button className="popover-item" onClick={pick(onSearch)}><LuSearch size={15} /> Rechercher <kbd>⌘K</kbd></button>
+          <button className="popover-item" onClick={pick(() => onAddProject('folder'))}><LuFolderPlus size={15} /> Ajouter un projet</button>
+          <div className="popover-sep" />
+          <button className="popover-item" onClick={pick(onSettings)}><LuSettings size={15} /> Réglages <kbd>⌘,</kbd></button>
+          <button className="popover-item" onClick={pick(onCollapse)}><LuPanelLeftClose size={15} /> Masquer la barre latérale</button>
+        </div>
+      )}
     </div>
   );
 }

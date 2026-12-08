@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { LuArrowUp, LuSquare, LuSettings2, LuFolder, LuFolderPlus, LuPlay, LuLayers, LuEye, LuSend, LuArchive, LuBrain, LuSearch, LuGlobe, LuWrench, LuCheck, LuX, LuLoaderCircle, LuMegaphone, LuUsers, LuBot, LuHistory, LuChevronDown, LuPlus, LuMessageSquare, LuImage, LuClock, LuPencil, LuReply, LuCopy } from 'react-icons/lu';
+import { LuArrowUp, LuSquare, LuSettings2, LuFolder, LuFolderPlus, LuPlay, LuLayers, LuEye, LuSend, LuArchive, LuBrain, LuSearch, LuGlobe, LuWrench, LuCheck, LuX, LuLoaderCircle, LuMegaphone, LuUsers, LuBot, LuHistory, LuChevronDown, LuPlus, LuMessageSquare, LuImage, LuClock, LuPencil, LuReply, LuCopy, LuCpu } from 'react-icons/lu';
 import { api, ago, uploadFile, attachableFiles, ATTACH_ACCEPT } from '../api.js';
 import { useChat, useConvs, loadConvs, setViewing, useChatBadges } from '../chatStore.js';
 import BotAvatar from './BotAvatar.jsx';
@@ -334,6 +334,13 @@ export default function AgentChat({ agent, go }) {
   };
 
   const messages = chat?.messages || [];
+  // How long each reply took: from the message it answers to the first reply after it.
+  const took = new Map();
+  for (let i = 0, since = null; i < messages.length; i++) {
+    const m = messages[i];
+    if (m.role === 'user') since = m.at;
+    else if (m.role === 'assistant' && since) { if (m.at > since) took.set(m.id, m.at - since); since = null; }
+  }
   return (
     <div className={`chat ${dragging ? 'dragging' : ''}`}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
@@ -342,20 +349,22 @@ export default function AgentChat({ agent, go }) {
       <header className="chat-head">
         <BotAvatar spec={agent.avatar} seed={agent.slug} size={22} running={!!chat?.busy} />
         <div className="chat-head-text">
-          <span className="chat-name">{agent.label}</span>
-          <span className="chat-status">{chat?.busy ? 'travaille…' : badges.busy(agent.slug) ? 'travaille dans une autre conversation…' : 'disponible'}</span>
+          {activeConv ? (
+            <div className="chat-conv-head">
+              {renameField(activeConv, 'head', 'chat-conv-rename') || (
+                <>
+                  <span className="chat-conv-title" title={`${convTitle(activeConv)}\nDouble-clic pour renommer`} onDoubleClick={() => setRenaming({ conversation: activeConv.conversation, where: 'head' })}>{convTitle(activeConv)}</span>
+                  <button className="iconbtn size-6 chat-conv-edit" title="Renommer la conversation" aria-label="Renommer la conversation" onClick={() => setRenaming({ conversation: activeConv.conversation, where: 'head' })}><LuPencil size={12} /></button>
+                </>
+              )}
+            </div>
+          ) : <span className="chat-conv-title">{agent.label}</span>}
+          <span className="chat-status">
+            <span className="chat-name">{agent.label}</span>
+            {agent.model && <> · {agent.model}</>}
+            {' · '}<span className={`chat-state ${chat?.busy || badges.busy(agent.slug) ? 'busy' : ''}`}>{chat?.busy ? 'travaille…' : badges.busy(agent.slug) ? 'travaille dans une autre conversation…' : 'disponible'}</span>
+          </span>
         </div>
-        {activeConv && (
-          <div className="chat-conv-head">
-            <span className="chat-conv-sep">/</span>
-            {renameField(activeConv, 'head', 'chat-conv-rename') || (
-              <>
-                <span className="chat-conv-title" title={`${convTitle(activeConv)}\nDouble-clic pour renommer`} onDoubleClick={() => setRenaming({ conversation: activeConv.conversation, where: 'head' })}>{convTitle(activeConv)}</span>
-                <button className="iconbtn size-6 chat-conv-edit" title="Renommer la conversation" aria-label="Renommer la conversation" onClick={() => setRenaming({ conversation: activeConv.conversation, where: 'head' })}><LuPencil size={12} /></button>
-              </>
-            )}
-          </div>
-        )}
         <span className="flex-1" />
         <span className="menu-anchor">
           <button className="btn-ghost" onClick={() => setHistOpen((v) => !v)}><LuHistory size={13} /> Historique <LuChevronDown size={12} /></button>
@@ -415,13 +424,10 @@ export default function AgentChat({ agent, go }) {
               <BotAvatar spec={agent.avatar} seed={agent.slug} size={88} className="chat-empty-bot" />
               <h2>Salut, moi c'est {agent.label}</h2>
               <p>{agent.description}</p>
-              <div className="chat-suggestions">
-                {SUGGESTIONS.map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}
-              </div>
             </div>
           )}
           {messages.map((m) => (
-            <Message key={m.id} m={m} agent={agent} go={go} onOpen={setViewingFile} flash={flash === m.id} onJump={jumpTo}
+            <Message key={m.id} m={m} agent={agent} took={took.get(m.id)} go={go} onOpen={setViewingFile} flash={flash === m.id} onJump={jumpTo}
               onReply={quotable(m) ? startReply : null} onMenu={quotable(m) ? (e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, m }); } : undefined} />
           ))}
           {chat?.busy && (chat.since
@@ -436,6 +442,11 @@ export default function AgentChat({ agent, go }) {
         <div className="chat-column">
           <MissionStrip agent={agent.slug} conversation={active} go={go} />
           {error && <div className="error-bar" onClick={() => setError(null)}>{error}</div>}
+          {!messages.length && chat?.loaded !== false && (
+            <div className="chat-suggestions">
+              {SUGGESTIONS.map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}
+            </div>
+          )}
           <div className="chat-input">
             {reply && (
               <div className="chat-reply" role="status">
@@ -456,8 +467,6 @@ export default function AgentChat({ agent, go }) {
               </div>
             )}
             <div className="chat-input-row">
-              <button className="chat-attach" title="Ajouter une image, un CSV, un fichier Markdown ou une archive zip (ou colle-le, ou glisse-le ici)" onClick={() => fileInput.current.click()}><LuPlus size={16} /></button>
-              <input ref={fileInput} type="file" accept={ATTACH_ACCEPT} multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
               <textarea ref={input} rows={1} value={text} placeholder={`Écris à ${agent.label}…`} onChange={(e) => setText(e.target.value)}
                 onPaste={(e) => { if (attachableFiles(e.clipboardData.files).length) { e.preventDefault(); upload(e.clipboardData.files); } }}
                 onKeyDown={(e) => {
@@ -465,6 +474,15 @@ export default function AgentChat({ agent, go }) {
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
                   else if (e.key === 'Escape' && reply) { e.preventDefault(); e.stopPropagation(); cancelReply(); }
                 }} />
+            </div>
+            <div className="chat-input-bar">
+              <button className="chat-attach" title="Ajouter une image, un CSV, un fichier Markdown ou une archive zip (ou colle-le, ou glisse-le ici)" onClick={() => fileInput.current.click()}><LuPlus size={15} /></button>
+              <input ref={fileInput} type="file" accept={ATTACH_ACCEPT} multiple hidden onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
+              <button className="chat-pill" title="Modifier l'agent" onClick={() => go({ kind: 'agents', id: agent.slug })}>
+                <BotAvatar spec={agent.avatar} seed={agent.slug} size={14} /> {agent.label}
+              </button>
+              {agent.model && <button className="chat-pill" title="Modèle de l'agent (à changer dans sa fiche)" onClick={() => go({ kind: 'agents', id: agent.slug })}><LuCpu size={13} /> {agent.model}</button>}
+              <span className="flex-1" />
               {chat?.busy && !text && !images.length ? (
                 <button className="chat-send stop" title="Arrêter" onClick={() => api.post(`/api/agents/${agent.slug}/chat/stop`, { conversation: active })}><LuSquare size={12} /></button>
               ) : (
@@ -502,7 +520,28 @@ function MsgQuote({ q, onJump }) {
   );
 }
 
-function Message({ m, agent, go, onOpen, onReply, onMenu, onJump, flash }) {
+// Grey line under a reply: model, time taken, hour, copy and reply.
+function MsgFoot({ m, agent, took, onReply }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard?.writeText(m.text || '').then(() => { setCopied(true); setTimeout(() => setCopied(false), 1200); }).catch(() => {});
+  const bits = [agent.model, took && duration(took), m.at && new Date(m.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })].filter(Boolean);
+  return (
+    <div className="msg-foot">
+      {bits.map((b, i) => <Fragment key={i}>{i > 0 && <span className="msg-foot-sep">·</span>}<span>{b}</span></Fragment>)}
+      <button className="iconbtn size-6" title={copied ? 'Copié' : 'Copier le texte'} aria-label="Copier le texte" onClick={copy}>{copied ? <LuCheck size={13} /> : <LuCopy size={13} />}</button>
+      {onReply && <button className="iconbtn size-6" title="Répondre (ou clic droit sur le message)" aria-label="Répondre à ce message" onClick={() => onReply(m)}><LuReply size={13} /></button>}
+    </div>
+  );
+}
+
+function duration(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+  return `${Math.floor(s / 3600)} h ${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
+}
+
+function Message({ m, agent, took, go, onOpen, onReply, onMenu, onJump, flash }) {
   const hl = flash ? 'flash' : '';
   if (m.role === 'user') {
     return (
@@ -535,9 +574,11 @@ function Message({ m, agent, go, onOpen, onReply, onMenu, onJump, flash }) {
   }
   return (
     <div className={`msg agent ${hl}`} data-msg-id={m.id} onContextMenu={onMenu}>
-      <MsgActions m={m} onReply={onReply} />
       <BotAvatar spec={agent.avatar} seed={agent.slug} size={24} className="msg-bot" />
-      <div className="msg-text"><Markdown text={m.text || ''} name={`${agent.slug}-tableau`} /></div>
+      <div className="msg-body">
+        <div className="msg-text"><Markdown text={m.text || ''} name={`${agent.slug}-tableau`} /></div>
+        {m.text && <MsgFoot m={m} agent={agent} took={took} onReply={onReply} />}
+      </div>
     </div>
   );
 }

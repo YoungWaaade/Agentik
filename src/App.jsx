@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, wsUrl, STATUS } from './api.js';
-import Sidebar from './components/Sidebar.jsx';
+import Sidebar, { NAV } from './components/Sidebar.jsx';
 import WorkspaceView from './components/WorkspaceView.jsx';
 import Board from './components/Board.jsx';
 import ProjectMenu from './components/ProjectMenu.jsx';
@@ -131,6 +131,7 @@ export default function App() {
       if (e.key === 'n' && !e.shiftKey) { e.preventDefault(); newWorkspace(); }
       else if (e.key === 'k') { e.preventDefault(); setModal((m) => (m?.type === 'search' ? null : { type: 'search' })); }
       else if (e.key === ',') { e.preventDefault(); go({ kind: 'settings' }); }
+      else if (/^[1-9]$/.test(e.key) && !e.altKey && !e.shiftKey && NAV[Number(e.key) - 1]) { e.preventDefault(); go({ kind: NAV[Number(e.key) - 1].kind }); }
       else if (/^[1-9]$/.test(e.key) && e.altKey) {
         const w = active[Number(e.key) - 1];
         if (w) { e.preventDefault(); go({ kind: 'ws', id: w.id }); }
