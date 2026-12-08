@@ -9,17 +9,17 @@ import { activeTheme, onThemeChange } from '../theme.js';
 import { accentNow, onAccentChange } from '../accent.js';
 import { accentVars } from '../accentColors.js';
 
-// Superset's built-in "ember" dark theme, and a light one on white (lavender-indigo blue for paths
+// Near-black neutral dark theme (matches --background in styles.css), and a light one on white (lavender-indigo blue for paths
 // and links, every colour above 4.5:1; ANSI "white" stays light-ish: TUIs use it as a background tint).
 const THEMES = {
   dark: {
-    background: '#151110',
-    foreground: '#eae8e6',
+    background: '#0a0a0a',
+    foreground: '#ededed',
     cursor: '#e07850',
-    cursorAccent: '#151110',
+    cursorAccent: '#0a0a0a',
     selectionBackground: 'rgba(224,120,80,0.25)',
-    black: '#151110', red: '#dc6b6b', green: '#7ec699', yellow: '#e5c07b', blue: '#61afef', magenta: '#c678dd', cyan: '#56b6c2', white: '#eae8e6',
-    brightBlack: '#5c5856', brightRed: '#e88888', brightGreen: '#98d1a8', brightYellow: '#ecd08f', brightBlue: '#7ec0f5', brightMagenta: '#d494e6', brightCyan: '#73c7d3', brightWhite: '#ffffff',
+    black: '#0a0a0a', red: '#dc6b6b', green: '#7ec699', yellow: '#e5c07b', blue: '#61afef', magenta: '#c678dd', cyan: '#56b6c2', white: '#ededed',
+    brightBlack: '#5e5e5e', brightRed: '#e88888', brightGreen: '#98d1a8', brightYellow: '#ecd08f', brightBlue: '#7ec0f5', brightMagenta: '#d494e6', brightCyan: '#73c7d3', brightWhite: '#ffffff',
   },
   light: {
     background: '#ffffff',

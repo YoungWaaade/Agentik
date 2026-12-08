@@ -12,7 +12,7 @@ export const ACCENT_PRESETS = [
   ['#e5b62b', 'Jaune'],
 ];
 
-const BG = { dark: [21, 17, 16], light: [255, 255, 255] }; // --background of each theme
+const BG = { dark: [10, 10, 10], light: [255, 255, 255] }; // --background of each theme
 const DARK_TEXT = [17, 17, 19];
 const WHITE = [255, 255, 255];
 
