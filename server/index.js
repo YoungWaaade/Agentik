@@ -9,7 +9,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { db, HUB_DIR, HOOKS_DIR, WORKTREES_DIR, MEMORY_DIR, memoryFile, resolveWorkspaceId } from './db.js';
 import * as git from './git.js';
-import { listSessions, lastAssistantText, recentAssistantTexts, firstPrompt } from './history.js';
+import { listSessions, lastAssistantText, recentAssistantTexts, firstPrompt, readTranscript } from './history.js';
 import { listAgents, getAgent, deleteAgent, isSlug, slugify } from './agents.js';
 import * as onboarding from './onboarding.js';
 import { appearance, setAppearance } from './appearance.js';
@@ -750,11 +750,41 @@ app.get('/api/history', (req, res) => {
   const projects = db.prepare('SELECT id, path FROM projects').all();
   const byCwd = new Map(db.prepare('SELECT cwd, project_id FROM workspaces').all().map((r) => [real(r.cwd), r.project_id]));
   const known = new Set(db.prepare('SELECT session_id FROM workspaces').all().map((r) => r.session_id));
-  res.json(listSessions().map((s) => ({
-    ...s,
-    projectId: byCwd.get(real(s.cwd)) ?? projects.find((p) => s.cwd === p.path || s.cwd.startsWith(p.path + '/'))?.id ?? null,
-    imported: known.has(s.sessionId),
-  })));
+  const chats = chatSessions();
+  const agentHome = real(path.join(HUB_DIR, 'agent-home')) + '/';
+  res.json(listSessions().map((s) => {
+    const cwd = real(s.cwd);
+    // An agent's chat: opened in that agent's conversation (found by session, or by its folder for the agent only).
+    const chat = chats.get(s.sessionId) || (cwd.startsWith(agentHome) ? { agent: cwd.slice(agentHome.length).split('/')[0], conversation: null } : null);
+    return {
+      ...s,
+      projectId: byCwd.get(cwd) ?? projects.find((p) => s.cwd === p.path || s.cwd.startsWith(p.path + '/'))?.id ?? null,
+      imported: known.has(s.sessionId),
+      agent: chat?.agent ?? null,
+      conversation: chat?.conversation ?? null,
+    };
+  }));
+});
+
+// Claude Code session id → the agent conversation it belongs to: the current session, and the older
+// ones a context relay replaced (relays.old_session, from_ref "agent:conversation").
+function chatSessions() {
+  const out = new Map();
+  for (const r of db.prepare("SELECT from_ref, old_session FROM relays WHERE kind = 'chat' AND old_session IS NOT NULL").all()) {
+    const i = String(r.from_ref).lastIndexOf(':');
+    if (i > 0) out.set(r.old_session, { agent: r.from_ref.slice(0, i), conversation: Number(r.from_ref.slice(i + 1)) });
+  }
+  for (const r of db.prepare('SELECT agent, conversation, session_id FROM agent_convs WHERE session_id IS NOT NULL').all()) {
+    out.set(r.session_id, { agent: r.agent, conversation: r.conversation });
+  }
+  return out;
+}
+
+// A past session as a read-only thread (History → conversation view).
+app.get('/api/history/:sessionId', (req, res) => {
+  const t = readTranscript(req.params.sessionId);
+  if (!t) return res.status(404).json({ error: 'conversation introuvable' });
+  res.json(t);
 });
 
 // Directories with Claude Code history that aren't projects yet.

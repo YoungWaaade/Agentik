@@ -7,7 +7,7 @@ import ProjectMenu from './components/ProjectMenu.jsx';
 import AgentsPage from './components/AgentsPage.jsx';
 import AgentChat from './components/AgentChat.jsx';
 import { onChatEvent, missionsChanged } from './chatStore.js';
-import { MemoryPage, HistoryPage, SettingsPage } from './components/Pages.jsx';
+import { MemoryPage, HistoryPage, SettingsPage, TranscriptPage } from './components/Pages.jsx';
 import TasksPage, { SCHEDULES_EVENT } from './components/TasksPage.jsx';
 import NewWorkspacePage from './components/NewWorkspacePage.jsx';
 import AddProject from './components/AddProject.jsx';
@@ -31,8 +31,8 @@ async function reloadIfOutdated() {
 }
 
 function parseHash() {
-  const [, kind, id] = location.hash.split('/');
-  return kind ? { kind, id } : { kind: 'board' };
+  const [, kind, id, sub] = location.hash.split('/');
+  return kind ? { kind, id, sub } : { kind: 'board' };
 }
 
 export default function App() {
@@ -168,12 +168,13 @@ export default function App() {
     main = <NewWorkspacePage key={route.id || 'new'} projects={data.projects} agents={data.agents || []} initialProjectId={route.id} go={go}
       onAddProject={() => setModal({ type: 'add-project' })} onCreated={(w) => load().then(() => go({ kind: 'ws', id: w.id }))} />;
   } else if (route.kind === 'agent' && (data.agents || []).some((a) => a.slug === route.id)) {
-    main = <AgentChat key={route.id} agent={data.agents.find((a) => a.slug === route.id)} go={go} />;
+    main = <AgentChat key={route.id} agent={data.agents.find((a) => a.slug === route.id)} go={go} initialConv={route.sub ? Number(route.sub) : null} />;
   } else if (route.kind === 'agents') {
     main = <AgentsPage key={route.id || 'agents'} agents={data.agents || []} initial={route.id} />;
   } else if (route.kind === 'tasks') main = <TasksPage agents={data.agents || []} />;
   else if (route.kind === 'memory') main = <MemoryPage key={route.id || 'memory'} projects={data.projects} initial={route.id} />;
-  else if (route.kind === 'history') main = <HistoryPage key={route.id || 'history'} projects={data.projects} go={go} routeId={route.id} />;
+  else if (route.kind === 'conv') main = <TranscriptPage key={route.id} sessionId={route.id} projects={data.projects} go={go} />;
+  else if (route.kind === 'history') main = <HistoryPage key={route.id || 'history'} projects={data.projects} agents={data.agents || []} go={go} routeId={route.id} />;
   else if (route.kind === 'settings') main = <SettingsPage me={me} />;
   else if (loaded && !data.projects.length && !data.workspaces.length) main = <Empty onAdd={() => setModal({ type: 'add-project' })} onSession={() => newWorkspace(null)} />;
   else main = <Board data={data} projectsById={projectsById} go={go} onContextMenu={(ws, e) => setMenu({ ws, x: e.clientX, y: e.clientY })} />;

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LuSearch, LuPlay, LuBrain } from 'react-icons/lu';
+import { LuSearch, LuPlay, LuBrain, LuHistory, LuMessageSquare } from 'react-icons/lu';
+import BotAvatar from './BotAvatar.jsx';
+import { Markdown } from './AgentChat.jsx';
 import { api, ago } from '../api.js';
 import { ProjectThumbnail } from './ui.jsx';
 import { UsageSection } from './UsagePage.jsx';
@@ -71,24 +73,61 @@ export function MemoryPage({ projects, initial }) {
   );
 }
 
-export function SessionList({ sessions, projectsById, onResume, highlight }) {
-  const [busy, setBusy] = useState(null);
+// History rows open the conversation: an agent's chat on its thread, or else the read-only conversation view.
+export function SessionList({ sessions, projectsById, agentsBySlug = {}, highlight, go }) {
   return (
     <div className="list">
-      {sessions.map((s) => (
-        <div key={s.sessionId} className={`list-row ${highlight === s.sessionId ? 'highlight' : ''}`}>
-          <span className="list-title fade-r" title={s.firstPrompt || s.title}>{s.title}</span>
-          {projectsById && <span className="list-meta">{projectsById[s.projectId]?.name ?? s.cwd.replace(/^\/Users\/[^/]+/, '~')}</span>}
-          <span className="list-meta">{s.prompts} msg</span>
-          <span className="list-time">{ago(s.updatedAt)}</span>
-          {s.imported ? <span className="tag">dans le hub</span> : (
-            <button className="btn-ghost" disabled={busy === s.sessionId} onClick={async () => { setBusy(s.sessionId); try { await onResume(s); } finally { setBusy(null); } }}>
-              <LuPlay size={12} /> Reprendre
-            </button>
-          )}
-        </div>
-      ))}
+      {sessions.map((s) => {
+        const agent = s.agent && agentsBySlug[s.agent];
+        const open = () => go(agent && s.conversation != null ? { kind: 'agent', id: `${s.agent}/${s.conversation}` } : { kind: 'conv', id: s.sessionId });
+        return (
+          <div key={s.sessionId} className={`list-row clickable ${highlight === s.sessionId ? 'highlight' : ''}`} role="button" tabIndex={0} title={s.firstPrompt || s.title}
+            onClick={open} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}>
+            {agent ? <BotAvatar spec={agent.avatar} seed={agent.slug} size={16} className="list-bot" /> : <LuMessageSquare size={14} className="list-icon" />}
+            <span className="list-title fade-r">{s.title}</span>
+            <span className="list-meta">{agent ? agent.label : projectsById?.[s.projectId]?.name ?? s.cwd.replace(/^\/Users\/[^/]+/, '~')}</span>
+            <span className="list-meta">{s.prompts} msg</span>
+            <span className="list-time">{ago(s.updatedAt)}</span>
+          </div>
+        );
+      })}
       {!sessions.length && <p className="empty-note">Aucune conversation trouvée.</p>}
+    </div>
+  );
+}
+
+// A past Claude Code session as a conversation (no terminal, no workspace); it can still be resumed in a terminal.
+export function TranscriptPage({ sessionId, projects, go }) {
+  const [t, setT] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const end = useRef(null);
+  useEffect(() => { api.get(`/api/history/${sessionId}`).then(setT).catch((e) => setError(e.message)); }, [sessionId]);
+  useEffect(() => { if (t) end.current?.scrollIntoView({ block: 'end' }); }, [t]);
+  const project = t && projects.find((p) => t.cwd === p.path || t.cwd?.startsWith(p.path + '/'));
+  const resume = async () => { setBusy(true); try { await resumeSession({ ...t, projectId: project?.id ?? null }, go); } finally { setBusy(false); } };
+  return (
+    <div className="chat transcript">
+      <header className="chat-head">
+        <div className="chat-head-text">
+          <span className="chat-conv-title">{t?.title || 'Conversation'}</span>
+          <span className="chat-status">{t ? `${project?.name ?? t.cwd.replace(/^\/Users\/[^/]+/, '~')} · ${ago(t.updatedAt)}` : error || 'Lecture…'}</span>
+        </div>
+        <div className="chat-head-actions">
+          <button className="btn-ghost" onClick={() => go({ kind: 'history', id: sessionId })}><LuHistory size={13} /> Historique</button>
+          <button className="btn-ghost" disabled={!t || busy} onClick={resume}><LuPlay size={12} /> Reprendre dans un terminal</button>
+        </div>
+      </header>
+      <div className="chat-list">
+        <div className="chat-column">
+          {t?.truncated > 0 && <div className="msg-system">{t.truncated} messages plus anciens non affichés</div>}
+          {t?.messages.map((m, i) => (m.role === 'user'
+            ? <div key={i} className="msg user"><div className="msg-bubble">{m.text}</div></div>
+            : <div key={i} className="msg agent"><div className="msg-body"><div className="msg-text"><Markdown text={m.text} name={`conversation-${sessionId.slice(0, 8)}`} /></div></div></div>))}
+          {t && !t.messages.length && <p className="empty-note">Cette conversation ne contient aucun message texte.</p>}
+          <div ref={end} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -102,13 +141,14 @@ export async function resumeSession(s, go) {
   }
 }
 
-export function HistoryPage({ projects, go, routeId }) {
+export function HistoryPage({ projects, agents = [], go, routeId }) {
   const [list, setList] = useState(null);
   const [q, setQ] = useState('');
   const [project, setProject] = useState(routeId?.startsWith('p-') ? routeId.slice(2) : 'all');
   const highlight = routeId?.startsWith('p-') ? null : routeId;
   useEffect(() => { api.get('/api/history').then(setList); }, []);
   const projectsById = useMemo(() => Object.fromEntries(projects.map((p) => [p.id, p])), [projects]);
+  const agentsBySlug = useMemo(() => Object.fromEntries(agents.map((a) => [a.slug, a])), [agents]);
   const filtered = (list || []).filter((s) =>
     (project === 'all' || (project === 'none' ? !s.projectId : s.projectId === project)) &&
     (!q || (s.title + ' ' + (s.firstPrompt || '')).toLowerCase().includes(q.toLowerCase())));
@@ -128,7 +168,7 @@ export function HistoryPage({ projects, go, routeId }) {
         <button className={`chip ${project === 'none' ? 'on' : ''}`} onClick={() => setProject('none')}>Hors projet</button>
       </div>
       <div className="page-scroll">
-        {list ? <SessionList sessions={filtered} projectsById={projectsById} highlight={highlight} onResume={(s) => resumeSession(s, go)} /> : <p className="empty-note">Lecture de ~/.claude/projects…</p>}
+        {list ? <SessionList sessions={filtered} projectsById={projectsById} agentsBySlug={agentsBySlug} highlight={highlight} go={go} /> : <p className="empty-note">Lecture de ~/.claude/projects…</p>}
       </div>
     </div>
   );

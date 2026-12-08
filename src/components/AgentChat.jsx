@@ -61,7 +61,7 @@ function paragraphs(text, key) {
 const renderCell = (c) => inline(c);
 
 // Markdown of a reply; a table (header line, |---| line, rows) becomes the chat's table.
-function Markdown({ text, name }) {
+export function Markdown({ text, name }) {
   const lines = text.split('\n');
   const out = [];
   let from = 0;
@@ -146,7 +146,7 @@ function ReplyMenu({ x, y, m, onReply, onClose }) {
 // Where the user left a conversation they had scrolled up in (absent = stuck to the bottom).
 const scrollPos = new Map();
 
-export default function AgentChat({ agent, go }) {
+export default function AgentChat({ agent, go, initialConv = null }) {
   const { list, loaded } = useConvs(agent.slug);
   const badges = useChatBadges();
   // Open conversations are tabs, in the order they were started; the others stay in the history.
@@ -242,6 +242,13 @@ export default function AgentChat({ agent, go }) {
     if (!c.open) { await api.patch(`/api/agents/${agent.slug}/conversations/${c.conversation}`, { open: true }); await loadConvs(agent.slug); }
     setActive(c.conversation);
   };
+  // #/agent/<slug>/<n> (History): open that conversation as a tab, then drop it from the address.
+  useEffect(() => {
+    if (!loaded || initialConv == null) return;
+    const c = list.find((x) => x.conversation === initialConv);
+    if (c) select(c);
+    history.replaceState(null, '', `#/agent/${agent.slug}`);
+  }, [loaded, initialConv]); // eslint-disable-line react-hooks/exhaustive-deps
   const newConv = async () => {
     const r = await api.post(`/api/agents/${agent.slug}/conversations`);
     await loadConvs(agent.slug);

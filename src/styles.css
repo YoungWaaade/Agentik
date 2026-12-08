@@ -2124,3 +2124,15 @@ h1, h2, h3, strong { font-weight: 500; }
 .mission.waiting .mission-dot { background: var(--yellow-400); }
 .mission.error .mission-dot { background: var(--danger-fg); animation: none; }
 .sb-account .sb-pill.error { color: var(--label); }
+
+/* sections: a collapsed section is just its title row; every separator has the same inset */
+.sb:not(.collapsed) .sb-scroll > .sb-section:first-child:has(> .sb-section-header:only-child) { flex: none; min-height: 0; }
+.sb-zone > .sb-section-header { margin-left: 14px; margin-right: 14px; }
+
+/* History rows open a conversation; read-only conversation view of a past session */
+.list-row.clickable:focus-visible { outline: 2px solid rgba(var(--fg-rgb), 0.2); outline-offset: -2px; }
+.list-bot, .list-row > .list-icon { flex: none; color: var(--label); }
+.list-row > svg.list-icon { width: 14px; }
+.chat-head-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.chat.transcript .chat-list { flex: 1; min-height: 0; overflow-y: auto; }
+.chat.transcript .msg.agent .msg-body { margin-left: 0; }

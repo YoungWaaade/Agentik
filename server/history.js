@@ -121,3 +121,31 @@ export function recentAssistantTexts(transcriptPath, n = 3) {
 export function firstPrompt(transcriptPath) {
   try { return parse(transcriptPath).firstPrompt; } catch { return null; }
 }
+
+// One past session as a thread (for the read-only conversation view): the user's prompts and the
+// assistant's text, without tool calls, tool results, sidechains or meta lines. Keeps the last `max` messages.
+export function readTranscript(sessionId, max = 400) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(sessionId)) || !fs.existsSync(ROOT)) return null;
+  let file = null;
+  for (const dir of fs.readdirSync(ROOT)) {
+    const f = path.join(ROOT, dir, `${sessionId}.jsonl`);
+    if (fs.existsSync(f)) { file = f; break; }
+  }
+  if (!file) return null;
+  const info = parse(file);
+  const messages = [];
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.startsWith('{')) continue;
+    let o;
+    try { o = JSON.parse(line); } catch { continue; }
+    if ((o.type !== 'user' && o.type !== 'assistant') || o.isSidechain || o.isMeta || o.toolUseResult) continue;
+    const text = textOf(o.message?.content).trim();
+    if (!text || (o.type === 'user' && text.startsWith('<'))) continue;
+    const at = o.timestamp ? Date.parse(o.timestamp) : null;
+    const last = messages[messages.length - 1];
+    // An answer comes in several assistant lines (text, tool call, text…): one message per turn.
+    if (o.type === 'assistant' && last?.role === 'assistant') { last.text += `\n\n${text}`; last.at = at ?? last.at; continue; }
+    messages.push({ role: o.type, text, at });
+  }
+  return { ...info, truncated: Math.max(0, messages.length - max), messages: messages.slice(-max) };
+}
