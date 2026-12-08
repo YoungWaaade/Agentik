@@ -102,7 +102,14 @@ export function TranscriptPage({ sessionId, projects, go }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const end = useRef(null);
-  useEffect(() => { api.get(`/api/history/${sessionId}`).then(setT).catch((e) => setError(e.message)); }, [sessionId]);
+  useEffect(() => {
+    api.get(`/api/history/${sessionId}`).then(setT).catch(async (e) => {
+      // A server older than this page has no transcript route: show the list entry so it can still be resumed.
+      const entry = await api.get('/api/history').then((l) => l.find((s) => s.sessionId === sessionId)).catch(() => null);
+      if (entry) setT({ ...entry, partial: true, messages: entry.firstPrompt ? [{ role: 'user', text: entry.firstPrompt }] : [] });
+      else setError(e.message);
+    });
+  }, [sessionId]);
   useEffect(() => { if (t) end.current?.scrollIntoView({ block: 'end' }); }, [t]);
   const project = t && projects.find((p) => t.cwd === p.path || t.cwd?.startsWith(p.path + '/'));
   const resume = async () => { setBusy(true); try { await resumeSession({ ...t, projectId: project?.id ?? null }, go); } finally { setBusy(false); } };
@@ -124,7 +131,8 @@ export function TranscriptPage({ sessionId, projects, go }) {
           {t?.messages.map((m, i) => (m.role === 'user'
             ? <div key={i} className="msg user"><div className="msg-bubble">{m.text}</div></div>
             : <div key={i} className="msg agent"><div className="msg-body"><div className="msg-text"><Markdown text={m.text} name={`conversation-${sessionId.slice(0, 8)}`} /></div></div></div>))}
-          {t && !t.messages.length && <p className="empty-note">Cette conversation ne contient aucun message texte.</p>}
+          {t?.partial && <div className="msg-system">Fil complet disponible après le prochain redémarrage d'Agentik</div>}
+          {t && !t.partial && !t.messages.length && <p className="empty-note">Cette conversation ne contient aucun message texte.</p>}
           <div ref={end} />
         </div>
       </div>
