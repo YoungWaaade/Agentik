@@ -224,7 +224,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
               </button>
             ))}
           </nav>
-          <Rings workspaces={data.workspaces} projects={data.projects} />
+          <Stats workspaces={data.workspaces} projects={data.projects} />
         </div>
 
         <div className="sb-scroll">
@@ -471,7 +471,7 @@ function SpaceMenu({ onNew, onSearch, onAddProject, onSettings, onCollapse }) {
 
 // Three progress rings: tokens used today (against yesterday), projects and sessions at work (against all).
 const TOKENS_POLL_MS = 60_000;
-function Rings({ workspaces, projects }) {
+function Stats({ workspaces, projects }) {
   const [tokens, setTokens] = useState(null);
   useEffect(() => {
     let dead = false;
@@ -489,18 +489,17 @@ function Rings({ workspaces, projects }) {
     { key: 'sessions', value: p.sessions.value, label: 'Sessions', sub: `sur ${p.sessions.of}`, part: ratio(p.sessions.value, p.sessions.of), title: `${p.sessions.value} session(s) en cours, sur ${p.sessions.of} ouvertes` },
   ];
   return (
-    <div className="sb-rings">
+    <div className="sb-stats">
       {items.map((it) => (
-        <div key={it.key} className={`sb-ring ${it.key}`} title={it.title}>
-          <span className="sb-ring-dial">
-            <svg viewBox="0 0 40 40" aria-hidden="true">
-              <circle className="sb-ring-track" cx="20" cy="20" r="17" />
-              <circle className="sb-ring-fill" cx="20" cy="20" r="17" pathLength="100" strokeDasharray={`${Math.round(it.part * 100)} 100`} />
-            </svg>
-            <span className="sb-ring-value">{it.value}</span>
+        <div key={it.key} className={`sb-stat ${it.key}`} title={it.title}>
+          <span className="sb-stat-head">
+            <span className="sb-stat-label">{it.label}</span>
+            <span className="sb-stat-value">{it.value}</span>
           </span>
-          <span className="sb-ring-label">{it.label}</span>
-          <span className="sb-ring-sub">{it.sub}</span>
+          <span className="sb-stat-sub">{it.sub}</span>
+          <span className="sb-stat-bar" role="progressbar" aria-label={it.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(it.part * 100)}>
+            <span className="sb-stat-fill" style={{ width: `${Math.round(it.part * 100)}%` }} />
+          </span>
         </div>
       ))}
     </div>
