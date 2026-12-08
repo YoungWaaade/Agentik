@@ -2040,22 +2040,27 @@ h1, h2, h3, strong { font-weight: 500; }
 .sb-agent-role { font-size: var(--text-2xs); line-height: 14px; color: var(--label); }
 .sb-agent-badge { top: -4px; right: -8px; transform: none; }
 
-/* room for the stats: tighter nav, smaller sessions minimum */
+/* ---------- three rings: tokens today, projects and sessions at work ---------- */
+.sb-rings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 2px 0 4px; padding: 8px 4px 7px; border-radius: 14px; background: var(--glass-pill-hover); box-shadow: inset 0 0 0 1px var(--glass-pill-edge), inset 0 1px 0 var(--glass-pill-highlight); }
+.sb-ring { display: flex; flex-direction: column; align-items: center; min-width: 0; cursor: default; }
+.sb-ring-dial { position: relative; display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 3px; }
+.sb-ring-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.sb-ring-track, .sb-ring-fill { fill: none; stroke-width: 3; }
+.sb-ring-track { stroke: rgba(var(--fg-rgb), 0.1); }
+.sb-ring-fill { stroke: var(--primary); stroke-linecap: round; transition: stroke-dasharray 600ms var(--ease-out), stroke var(--dur) var(--ease); }
+@media (prefers-reduced-motion: reduce) { .sb-ring-fill { transition: none; } }
+.sb-ring-fill[stroke-dasharray^='0 '] { stroke-linecap: butt; }
+.sb-ring-value { position: relative; font-size: 11.5px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--foreground); }
+.sb-ring-label { max-width: 100%; font-size: var(--text-2xs); font-weight: 500; line-height: 14px; color: var(--fg-80); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-ring-sub { max-width: 100%; font-size: 10px; line-height: 13px; color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* room for the rings: tighter nav, smaller sessions minimum */
 .sb-nav { height: 28px; }
 .sb-toprow { margin-bottom: 6px; }
 .sb-zone { min-height: 150px; }
 .sb-agent-tile { padding: 4px 2px 3px; gap: 2px; }
 .sb-agent-tile.lead { padding: 5px 10px; }
+.sb-rings { padding: 6px 4px 5px; }
+.sb-ring-dial { width: 36px; height: 36px; margin-bottom: 2px; }
+.sb-ring-value { font-size: var(--ring-fs, 10px); line-height: 1; }
 .sb-coffee { height: 30px; }
 .sb-section-header { min-height: 26px; margin-top: 4px; padding-top: 8px; padding-bottom: 2px; }
-
-/* ---------- sidebar stats: thin square progress bars, accent fill ---------- */
-.sb-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 2px 0 4px; padding: 8px 9px 10px; border-radius: 14px; background: var(--glass-pill-hover); box-shadow: inset 0 0 0 1px var(--glass-pill-edge), inset 0 1px 0 var(--glass-pill-highlight); }
-.sb-stat { display: flex; flex-direction: column; min-width: 0; cursor: default; }
-.sb-stat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 3px; min-width: 0; }
-.sb-stat-label { min-width: 0; font-size: var(--text-2xs); font-weight: 500; line-height: 15px; color: var(--fg-80); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sb-stat-value { flex: none; font-size: 11.5px; font-weight: 600; line-height: 15px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--foreground); }
-.sb-stat-sub { font-size: 10px; line-height: 13px; color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sb-stat-bar { position: relative; display: block; height: 3px; margin-top: 6px; border-radius: 0; background: rgba(var(--fg-rgb), 0.12); overflow: hidden; }
-.sb-stat-fill { position: absolute; inset: 0 auto 0 0; border-radius: 0; background: var(--primary); transition: width 600ms var(--ease-out), background-color var(--dur) var(--ease); }
-@media (prefers-reduced-motion: reduce) { .sb-stat-fill { transition: none; } }

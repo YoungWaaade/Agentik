@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LuPanelLeft, LuPanelLeftClose, LuPanelLeftOpen, LuArrowLeft, LuArrowRight, LuPlus, LuSearch, LuBrain, LuHistory, LuBot, LuCalendarClock, LuHouse, LuSquarePen, LuChevronsUpDown, LuSettings, LuFolderPlus, LuTerminal, LuGitBranch, LuCoffee } from 'react-icons/lu';
 import { HiChevronRight, HiMiniPlus, HiMiniXMark } from 'react-icons/hi2';
 import { VscNewFolder, VscFolderOpened, VscListFilter, VscGithubAlt } from 'react-icons/vsc';
@@ -225,7 +225,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
               </button>
             ))}
           </nav>
-          <Stats workspaces={data.workspaces} projects={data.projects} />
+          <Rings workspaces={data.workspaces} projects={data.projects} />
         </div>
 
         <div className="sb-scroll">
@@ -472,7 +472,11 @@ function SpaceMenu({ onNew, onSearch, onAddProject, onSettings, onCollapse }) {
 
 // Three progress rings: tokens used today (against yesterday), projects and sessions at work (against all).
 const TOKENS_POLL_MS = 60_000;
-function Stats({ workspaces, projects }) {
+// Ring number: at most RING_ROOM of the dial width (the hole is ~78% of it, so a margin stays all round).
+const RING_FS_MAX = 11;
+const RING_FS_MIN = 7.5;
+const RING_ROOM = 0.55;
+function Rings({ workspaces, projects }) {
   const [tokens, setTokens] = useState(null);
   useEffect(() => {
     let dead = false;
@@ -489,18 +493,32 @@ function Stats({ workspaces, projects }) {
     { key: 'projects', value: p.projects.value, label: 'Projets', sub: `sur ${p.projects.of}`, part: ratio(p.projects.value, p.projects.of), title: `${p.projects.value} projet(s) avec une session en cours, sur ${p.projects.of}` },
     { key: 'sessions', value: p.sessions.value, label: 'Sessions', sub: `sur ${p.sessions.of}`, part: ratio(p.sessions.value, p.sessions.of), title: `${p.sessions.value} session(s) en cours, sur ${p.sessions.of} ouvertes` },
   ];
+  // One font size for the three numbers, the largest that keeps the widest of them well inside its ring.
+  const box = useRef(null);
+  const values = items.map((it) => it.value).join('|');
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.setProperty('--ring-fs', `${RING_FS_MAX}px`);
+    const spans = [...el.querySelectorAll('.sb-ring-value')];
+    const room = (spans[0]?.parentElement.clientWidth || 0) * RING_ROOM;
+    const widest = Math.max(1, ...spans.map((s) => s.getBoundingClientRect().width));
+    const fs = Math.max(RING_FS_MIN, Math.min(RING_FS_MAX, Math.floor((RING_FS_MAX * room / widest) * 2) / 2));
+    el.style.setProperty('--ring-fs', `${fs}px`);
+  }, [values]);
   return (
-    <div className="sb-stats">
+    <div className="sb-rings" ref={box}>
       {items.map((it) => (
-        <div key={it.key} className={`sb-stat ${it.key}`} title={it.title}>
-          <span className="sb-stat-head">
-            <span className="sb-stat-label">{it.label}</span>
-            <span className="sb-stat-value">{it.value}</span>
+        <div key={it.key} className={`sb-ring ${it.key}`} title={it.title}>
+          <span className="sb-ring-dial">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <circle className="sb-ring-track" cx="20" cy="20" r="17" />
+              <circle className="sb-ring-fill" cx="20" cy="20" r="17" pathLength="100" strokeDasharray={`${Math.round(it.part * 100)} 100`} />
+            </svg>
+            <span className="sb-ring-value">{it.value}</span>
           </span>
-          <span className="sb-stat-sub">{it.sub}</span>
-          <span className="sb-stat-bar" role="progressbar" aria-label={it.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(it.part * 100)}>
-            <span className="sb-stat-fill" style={{ width: `${Math.round(it.part * 100)}%` }} />
-          </span>
+          <span className="sb-ring-label">{it.label}</span>
+          <span className="sb-ring-sub">{it.sub}</span>
         </div>
       ))}
     </div>
