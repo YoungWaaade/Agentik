@@ -788,9 +788,9 @@ body.resizing { user-select: none; cursor: col-resize; }
 .bsi.review { color: var(--emerald-500); }
 .bsi-slot { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none; }
 .kb-scroll { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; }
-/* colonnes réparties sur toute la largeur : le tableau s'aligne sur les bords de la barre d'outils */
-.kb { display: flex; height: 100%; width: max-content; min-width: 100%; padding: 16px 24px; gap: 12px; }
-.kb-col { display: flex; flex-direction: column; width: 280px; min-width: 260px; flex: 1 1 280px; padding: 8px 8px 0; border-radius: 10px; background: rgba(var(--fg-rgb), 0.04); overflow: hidden; }
+/* colonnes réparties sur toute la largeur (≥ 200 px chacune, scroll horizontal seulement en dessous) : le tableau s'aligne sur les bords de la barre d'outils */
+.kb { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); height: 100%; width: 100%; min-width: min-content; padding: 16px 24px; gap: 12px; }
+.kb-col { display: flex; flex-direction: column; min-width: 0; padding: 8px 8px 0; border-radius: 10px; background: rgba(var(--fg-rgb), 0.04); overflow: hidden; }
 .kb-col-head { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 6px; margin-bottom: 6px; flex: none; }
 .kb-col-head .bsi-slot { width: 16px; }
 .kb-col-label { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--foreground); white-space: nowrap; }
