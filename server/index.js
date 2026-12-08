@@ -19,6 +19,7 @@ import { initChat, sendToAgent, chatHistory, isBusy, busySince, resetChat, stopT
 import * as remote from './remote.js';
 import * as relay from './relay.js';
 import * as usage from './usage.js';
+import { todayFromDaily } from '../src/stats.js';
 import { promptTracker, reportTargets, typedByUser } from './reports.js';
 import { makeUpdater, describe as describeUpdate, BOOT_ID } from './update.js';
 import { keyedQueue } from './queue.js';
@@ -1234,6 +1235,8 @@ app.post('/api/workspaces/:id/relay', wrap(async (req, res) => {
 }));
 
 // Token usage read from the transcripts, priced at the public API rates (see usage.js).
+// Tokens of today and yesterday (sidebar ring); the scan is incremental and shared with the Usage page.
+app.get('/api/usage/today', wrap(async (req, res) => res.json(todayFromDaily((await usage.report({ range: 2 })).daily))));
 app.get('/api/usage', wrap(async (req, res) => {
   const range = ['7', '30', '90'].includes(req.query.range) ? Number(req.query.range) : 'all';
   res.json(await usage.report({ range, refresh: req.query.refresh === '1' }));

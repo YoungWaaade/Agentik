@@ -6,6 +6,7 @@ import { WorkspaceIcon, ProjectThumbnail, DiffStats } from './ui.jsx';
 import { api, STATUS } from '../api.js';
 import { useChatBadges } from '../chatStore.js';
 import BotAvatar from './BotAvatar.jsx';
+import { compactCount, ratio, pulse } from '../stats.js';
 
 const DND_TYPE = 'application/x-supersept-workspace';
 const DND_PROJECT = 'application/x-supersept-project';
@@ -223,6 +224,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
               </button>
             ))}
           </nav>
+          <Rings workspaces={data.workspaces} projects={data.projects} />
         </div>
 
         <div className="sb-scroll">
@@ -463,6 +465,44 @@ function SpaceMenu({ onNew, onSearch, onAddProject, onSettings, onCollapse }) {
           <button className="popover-item" onClick={pick(onCollapse)}><LuPanelLeftClose size={15} /> Masquer la barre latérale</button>
         </div>
       )}
+    </div>
+  );
+}
+
+// Three progress rings: tokens used today (against yesterday), projects and sessions at work (against all).
+const TOKENS_POLL_MS = 60_000;
+function Rings({ workspaces, projects }) {
+  const [tokens, setTokens] = useState(null);
+  useEffect(() => {
+    let dead = false;
+    const load = () => { if (!document.hidden) api.get('/api/usage/today').then((t) => !dead && setTokens(t)).catch(() => {}); };
+    load();
+    const timer = setInterval(load, TOKENS_POLL_MS);
+    addEventListener('visibilitychange', load);
+    return () => { dead = true; clearInterval(timer); removeEventListener('visibilitychange', load); };
+  }, []);
+  const p = pulse(workspaces, projects);
+  const items = [
+    { key: 'tokens', value: tokens ? compactCount(tokens.today) : '–', label: 'Tokens', sub: tokens ? (tokens.yesterday ? `sur ${compactCount(tokens.yesterday)} hier` : "aujourd'hui") : '', part: tokens ? ratio(tokens.today, tokens.yesterday) : 0,
+      title: tokens ? `Tokens consommés aujourd'hui par les sessions et les agents d'Agentik (cache compris) : ${tokens.today.toLocaleString('fr-FR')}\nHier : ${tokens.yesterday.toLocaleString('fr-FR')}` : 'Tokens consommés aujourd\'hui' },
+    { key: 'projects', value: p.projects.value, label: 'Projets', sub: `sur ${p.projects.of}`, part: ratio(p.projects.value, p.projects.of), title: `${p.projects.value} projet(s) avec une session en cours, sur ${p.projects.of}` },
+    { key: 'sessions', value: p.sessions.value, label: 'Sessions', sub: `sur ${p.sessions.of}`, part: ratio(p.sessions.value, p.sessions.of), title: `${p.sessions.value} session(s) en cours, sur ${p.sessions.of} ouvertes` },
+  ];
+  return (
+    <div className="sb-rings">
+      {items.map((it) => (
+        <div key={it.key} className={`sb-ring ${it.key}`} title={it.title}>
+          <span className="sb-ring-dial">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <circle className="sb-ring-track" cx="20" cy="20" r="17" />
+              <circle className="sb-ring-fill" cx="20" cy="20" r="17" pathLength="100" strokeDasharray={`${Math.round(it.part * 100)} 100`} />
+            </svg>
+            <span className="sb-ring-value">{it.value}</span>
+          </span>
+          <span className="sb-ring-label">{it.label}</span>
+          <span className="sb-ring-sub">{it.sub}</span>
+        </div>
+      ))}
     </div>
   );
 }
