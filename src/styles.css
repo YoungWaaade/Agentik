@@ -52,6 +52,16 @@
   --create-btn-hover: #d4d4d4;
   --sidebar-bg: #1b1b1d;
   --panel-shadow: 0 0 0 1px rgba(255, 255, 255, 0.045), 0 10px 30px rgba(0, 0, 0, 0.35);
+  /* glass sidebar: a soft warm backdrop behind it so the blur has something to show */
+  --app-backdrop: radial-gradient(60% 50% at 8% 6%, rgba(150, 132, 108, 0.42), transparent 70%), radial-gradient(50% 45% at 18% 88%, rgba(92, 80, 62, 0.5), transparent 70%), radial-gradient(40% 40% at 70% 30%, rgba(70, 66, 74, 0.35), transparent 70%), #121110;
+  --glass-bg: linear-gradient(180deg, rgba(128, 118, 104, 0.30) 0%, rgba(64, 59, 52, 0.30) 45%, rgba(24, 22, 20, 0.42) 100%);
+  --glass-edge: rgba(255, 255, 255, 0.09);
+  --glass-highlight: rgba(255, 255, 255, 0.16);
+  --glass-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  --glass-pill: rgba(255, 255, 255, 0.075);
+  --glass-pill-hover: rgba(255, 255, 255, 0.045);
+  --glass-pill-edge: rgba(255, 255, 255, 0.09);
+  --glass-pill-highlight: rgba(255, 255, 255, 0.10);
   --tabbar-bg: #131314;
   --pane-header-bg: #131314;
   --fill-hover: rgba(232, 232, 232, 0.045);
@@ -165,6 +175,15 @@
   --create-btn-hover: #2c2c2e;
   --sidebar-bg: #ededef;
   --panel-shadow: 0 0 0 1px rgba(16, 16, 20, 0.07), 0 1px 3px rgba(16, 16, 20, 0.05);
+  --app-backdrop: radial-gradient(60% 50% at 8% 6%, rgba(214, 196, 170, 0.55), transparent 70%), radial-gradient(50% 45% at 18% 90%, rgba(190, 184, 200, 0.5), transparent 70%), radial-gradient(40% 40% at 70% 30%, rgba(220, 214, 204, 0.5), transparent 70%), #e8e6e2;
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(252, 250, 247, 0.50) 50%, rgba(244, 241, 236, 0.58) 100%);
+  --glass-edge: rgba(255, 255, 255, 0.75);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 0 0 1px rgba(40, 32, 20, 0.06), 0 12px 32px rgba(60, 48, 30, 0.10);
+  --glass-pill: rgba(255, 255, 255, 0.72);
+  --glass-pill-hover: rgba(255, 255, 255, 0.45);
+  --glass-pill-edge: rgba(40, 32, 20, 0.07);
+  --glass-pill-highlight: rgba(255, 255, 255, 0.9);
   --tabbar-bg: #f7f7f8;
   --pane-header-bg: #f7f7f8;
   --fill-hover: rgba(29, 29, 31, 0.04);
@@ -1936,3 +1955,55 @@ h1, h2, h3, strong { font-weight: 500; }
 .rs-empty:not(:has(svg))::before, .dv-empty::before { content: ''; display: block; width: 24px; height: 24px; margin: 0 auto 8px; background: var(--label); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='6' x2='6' y1='3' y2='15'/%3E%3Ccircle cx='18' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M18 9a9 9 0 0 1-9 9'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='6' x2='6' y1='3' y2='15'/%3E%3Ccircle cx='18' cy='6' r='3'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Cpath d='M18 9a9 9 0 0 1-9 9'/%3E%3C/svg%3E") center / contain no-repeat; opacity: 0.8; }
 .wsp-empty-icon { border-radius: 16px; background: var(--fill-hover); color: var(--label); }
 .tasks-empty > svg { color: var(--label); }
+
+/* ======================================================================
+   Glass layer (liquid-glass sidebar). A PWA window has no native vibrancy:
+   a soft warm backdrop behind the app, the sidebar blurs and tints it.
+   Revert this commit to go back to the flat grey sidebar.
+   ====================================================================== */
+.app { background: var(--app-backdrop); background-attachment: fixed; }
+.sb-inner {
+  position: relative; height: calc(100% - 16px); margin: 8px; border-radius: 20px; overflow: hidden;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+}
+.sb.collapsed .sb-inner { margin-right: 0; }
+.sb.collapsed + .main { margin-left: 8px; }
+.sb.collapsed .sb-header, .sb.collapsed .sb-scroll { align-items: center; }
+/* rounder, glassy items */
+.sb-nav.active, .sb-nav.active:hover, .sb-ws.active, .sb-ws.active:hover, .sb-rail-btn.active, .sb-search, .sb-avatar, .sb-space.on {
+  background: var(--glass-pill); box-shadow: inset 0 0 0 1px var(--glass-pill-edge), inset 0 1px 0 var(--glass-pill-highlight);
+}
+.sb-nav:hover, .sb-ws:hover, .sb-project-row:hover, .sb-space:hover, .sb-account:hover { background: var(--glass-pill-hover); }
+.sb-search:hover { background: var(--glass-pill); color: var(--muted-foreground); }
+.sb-nav, .sb-ws, .sb-search, .sb-project-row, .sb-space, .sb-account { border-radius: 12px; }
+.sb-search .sb-kbd { background: var(--glass-pill-hover); }
+/* round glass buttons: top row and gear */
+.sb-navctl { gap: 4px; }
+.sb-navctl .sb-iconbtn, .sb-footer > .sb-iconbtn { width: 28px; height: 28px; border-radius: 999px; background: var(--glass-pill-hover); box-shadow: inset 0 0 0 1px var(--glass-pill-edge); }
+.sb-footer > .sb-iconbtn { width: 32px; height: 32px; }
+.sb-navctl .sb-iconbtn:hover, .sb-footer > .sb-iconbtn:hover, .sb-footer > .sb-iconbtn.on { background: var(--glass-pill); }
+/* user block: one glass pill */
+.sb-footer { margin: 6px 8px 8px; padding: 6px 8px 6px 4px; border-top: 0; border-radius: 16px; background: var(--glass-pill-hover); box-shadow: inset 0 0 0 1px var(--glass-pill-edge), inset 0 1px 0 var(--glass-pill-highlight); }
+.sb-footer .sb-account:hover { background: transparent; }
+.sb-section-header { border-top-color: var(--glass-pill-edge); }
+.sb-agent-badge { box-shadow: none; }
+
+/* more room for the sessions: a compact header (switcher, history and collapse on one row) */
+.sb-header { padding: 10px 10px 2px; }
+.sb-toprow { height: 40px; margin: 0 0 8px; padding: 0; gap: 6px; }
+.sb-toprow .sb-space-wrap { flex: 1; min-width: 0; margin: 0; }
+.sb-space { height: 38px; padding: 0 8px; }
+.sb-space-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-space-chevron { flex: none; }
+.sb-navlist { gap: 1px; padding-bottom: 4px; }
+.sb-nav { height: 32px; }
+.sb-section-header { margin-top: 6px; padding-top: 10px; }
+.sb-scroll { scroll-padding: 8px; }
+/* the sessions and projects get their own scrolling zone under the agents */
+.sb:not(.collapsed) .sb-scroll { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.sb:not(.collapsed) .sb-scroll > .sb-section:first-child { flex: 0 1 auto; min-height: 72px; overflow-y: auto; scrollbar-width: none; }
+.sb-zone { flex: 1 1 0; min-height: 210px; overflow-y: auto; scrollbar-width: none; padding-bottom: 6px; }
+.sb-zone::-webkit-scrollbar, .sb-scroll > .sb-section:first-child::-webkit-scrollbar { display: none; }
+.sb-toprow .sb-space { gap: 8px; }

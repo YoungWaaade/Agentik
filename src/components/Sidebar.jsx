@@ -196,18 +196,15 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
       <div className="sb-inner">
         <div className="sb-header">
           <div className="sb-toprow">
-            <span className="sb-spacer" />
-            <button className="sb-iconbtn size-8" title="Masquer la sidebar" onMouseEnter={() => setHoverToggle(true)} onMouseLeave={() => setHoverToggle(false)} onClick={() => setCollapsed(true)}>
-              {hoverToggle ? <LuPanelLeftClose size={16} strokeWidth={1.5} /> : <LuPanelLeft size={16} strokeWidth={1.5} />}
-            </button>
-            <span className="flex-1" />
+            <SpaceMenu onNew={() => onNew()} onSearch={onSearch} onAddProject={onAddProject} onSettings={() => go({ kind: 'settings' })} onCollapse={() => setCollapsed(true)} />
             <div className="sb-navctl">
-              <button className="sb-iconbtn size-7" title="Retour" onClick={() => history.back()}><LuArrowLeft size={16} strokeWidth={1.5} /></button>
-              <button className="sb-iconbtn size-7" title="Suivant" onClick={() => history.forward()}><LuArrowRight size={16} strokeWidth={1.5} /></button>
+              <button className="sb-iconbtn size-7" title="Retour" onClick={() => history.back()}><LuArrowLeft size={15} strokeWidth={1.5} /></button>
+              <button className="sb-iconbtn size-7" title="Suivant" onClick={() => history.forward()}><LuArrowRight size={15} strokeWidth={1.5} /></button>
+              <button className="sb-iconbtn size-7" title="Masquer la sidebar" onMouseEnter={() => setHoverToggle(true)} onMouseLeave={() => setHoverToggle(false)} onClick={() => setCollapsed(true)}>
+                {hoverToggle ? <LuPanelLeftClose size={15} strokeWidth={1.5} /> : <LuPanelLeft size={15} strokeWidth={1.5} />}
+              </button>
             </div>
           </div>
-
-          <SpaceMenu onNew={() => onNew()} onSearch={onSearch} onAddProject={onAddProject} onSettings={() => go({ kind: 'settings' })} onCollapse={() => setCollapsed(true)} />
 
           <nav className="sb-navlist">
             <button className="sb-nav" onClick={() => onNew()}>
@@ -241,6 +238,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
               </div>
             )}
           </div>
+          <div className="sb-zone">
           <div className={`sb-section ${dropTarget === '__sessions__' ? 'drop' : ''}`} {...dropProps('__sessions__')}>
             <SectionHeader label="Sessions" closed={closedSections.sessions} onToggle={() => setClosedSections({ ...closedSections, sessions: !closedSections.sessions })}>
               <button className="sb-iconbtn size-6" title="Nouvelle session" onClick={onNewSession}><LuPlus size={14} /></button>
@@ -249,7 +247,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
               <>
                 <button className="sb-search" onClick={onSearch}>
                   <LuSearch size={14} />
-                  <span className="sb-search-label">Rechercher ou lancer une commande</span>
+                  <span className="sb-search-label" title="Rechercher ou lancer une commande">Rechercher…</span>
                   <kbd className="sb-kbd visible">⌘K</kbd>
                 </button>
                 {sessions.map((w) => row(w))}
@@ -292,6 +290,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
               </div>
             );
           })}
+          </div>
         </div>
 
         <footer className="sb-footer">
