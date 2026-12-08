@@ -444,9 +444,12 @@ input, select, textarea { font: inherit; color: var(--foreground); }
 .sb-pill-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald-500); animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
 @keyframes pulse { 50% { opacity: 0.5; } }
 
-.sb-resize { position: absolute; top: 0; right: -8px; width: 20px; height: 100%; cursor: col-resize; z-index: 10; }
-.sb-resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 8px; width: 4px; }
-.sb-resize:hover::after, .sb-resize.dragging::after { background: var(--border); }
+/* resize handle: an invisible 12px grab zone centred on the 8px gap between the panels; on hover/drag a 1px translucent line */
+.sb-resize { position: absolute; top: 0; right: -2px; width: 12px; height: 100%; cursor: col-resize; z-index: 10; }
+.sb-resize::after { content: ''; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 1px; transform: translateX(-50%); border-radius: 1px; background: rgba(var(--fg-rgb), 0.2); opacity: 0; transition: opacity 150ms; }
+.sb-resize:hover::after { opacity: 1; }
+.sb-resize.dragging::after { opacity: 1; background: rgba(var(--fg-rgb), 0.32); }
+@media (prefers-reduced-motion: reduce) { .sb-resize::after { transition: none; } }
 .sb { overflow: visible; }
 .sb-inner { overflow: hidden; }
 
