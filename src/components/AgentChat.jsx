@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LuArrowUp, LuSquare, LuSettings2, LuFolder, LuFolderPlus, LuPlay, LuLayers, LuEye, LuSend, LuArchive, LuBrain, LuSearch, LuGlobe, LuWrench, LuCheck, LuX, LuLoaderCircle, LuMegaphone, LuUsers, LuBot, LuHistory, LuChevronDown, LuPlus, LuMessageSquare, LuImage, LuClock, LuPencil, LuReply, LuCopy, LuCpu } from 'react-icons/lu';
 import { api, ago, uploadFile, attachableFiles, ATTACH_ACCEPT } from '../api.js';
 import { useChat, useConvs, loadConvs, setViewing, useChatBadges } from '../chatStore.js';
@@ -7,7 +7,8 @@ import { AttachmentChip, Lightbox } from './Attachments.jsx';
 import MissionStrip from './MissionStrip.jsx';
 import TakenPill from './TakenPill.jsx';
 import { safeHref, trimUrl, isPath } from '../links.js';
-import { CSV, isTableStart, parseTable, plainCell } from '../csv.js';
+import { CSV, plainCell } from '../csv.js';
+import { parseBlocks } from '../markdown.js';
 import DataTable from './DataTable.jsx';
 import CsvPreview from './CsvPreview.jsx';
 import { quoteOf, plainText, truncate } from '../reply.js';
@@ -20,15 +21,16 @@ const SUGGESTIONS = [
 
 const ext = (key, href, label) => <a key={key} href={href} target="_blank" rel="noopener noreferrer">{label}</a>;
 
-// Tiny markdown: paragraphs, lists, **bold**, *italic*, `code`, links.
+// Inline Markdown: **bold**, *italic*, ~~strike~~, `code`, links.
 function inline(text) {
   const parts = [];
-  const re = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|\*[^*]+\*|https?:\/\/[^\s<>]+)/g;
+  const re = /(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\*[^*]+\*|https?:\/\/[^\s<>]+)/g;
   let last = 0, m, k = 0;
   while ((m = re.exec(text))) {
     if (m.index > last) parts.push(text.slice(last, m.index));
     let t = m[0];
     if (t.startsWith('**')) parts.push(<strong key={k++}>{t.slice(2, -2)}</strong>);
+    else if (t.startsWith('~~')) parts.push(<del key={k++}>{t.slice(2, -2)}</del>);
     else if (t.startsWith('`')) parts.push(<code key={k++}>{t.slice(1, -1)}</code>);
     else if (t.startsWith('[')) {
       const [, label, raw] = /\[([^\]]+)\]\(([^)]+)\)/.exec(t);
@@ -49,32 +51,31 @@ function inline(text) {
   return parts;
 }
 
-function paragraphs(text, key) {
-  return text.split(/\n{2,}/).filter((b) => b.trim()).map((b, i) => {
-    const lines = b.split('\n');
-    if (lines.every((l) => /^\s*([-*•]|\d+\.)\s+/.test(l))) {
-      return <ul key={`${key}.${i}`}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*([-*•]|\d+\.)\s+/, ''))}</li>)}</ul>;
-    }
-    return <p key={`${key}.${i}`}>{lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inline(l.replace(/^#+\s*/, ''))}</Fragment>)}</p>;
-  });
-}
 const renderCell = (c) => inline(c);
 
-// Markdown of a reply; a table (header line, |---| line, rows) becomes the chat's table.
+// Markdown of a reply (blocks from markdown.js): paragraphs, headings, quotes, lists, code, separators,
+// and tables as the chat's table.
+function blocks(list, name, key) {
+  return list.map((b, i) => {
+    const k = `${key}.${i}`;
+    switch (b.type) {
+      case 'heading': { const H = `h${Math.min(b.level + 2, 6)}`; return <H key={k} className={`md-h md-h${b.level}`}>{inline(b.text)}</H>; }
+      case 'quote': return <blockquote key={k} className="md-quote">{blocks(b.children, name, k)}</blockquote>;
+      case 'list': {
+        const items = b.items.map((it, j) => <li key={j}>{blocks(it.children, name, `${k}.${j}`)}</li>);
+        return b.ordered ? <ol key={k} start={b.start === 1 ? undefined : b.start}>{items}</ol> : <ul key={k}>{items}</ul>;
+      }
+      case 'code': return <pre key={k} className="md-pre"><code>{b.text}</code></pre>;
+      case 'hr': return <hr key={k} className="md-hr" />;
+      case 'table': return <DataTable key={k} header={b.header} rows={b.rows} align={b.align} render={renderCell} plain={plainCell} name={name} className="dt-md" />;
+      default: return <p key={k}>{b.lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inline(l)}</Fragment>)}</p>;
+    }
+  });
+}
+
 export function Markdown({ text, name }) {
-  const lines = text.split('\n');
-  const out = [];
-  let from = 0;
-  for (let i = 0; i < lines.length; i++) {
-    if (!isTableStart(lines, i)) continue;
-    if (i > from) out.push(...paragraphs(lines.slice(from, i).join('\n'), out.length));
-    const t = parseTable(lines, i);
-    out.push(<DataTable key={`t${i}`} header={t.header} rows={t.rows} align={t.align} render={renderCell} plain={plainCell} name={name} className="dt-md" />);
-    from = t.end;
-    i = t.end - 1;
-  }
-  if (from < lines.length) out.push(...paragraphs(lines.slice(from).join('\n'), out.length));
-  return out;
+  const parsed = useMemo(() => parseBlocks(text), [text]);
+  return blocks(parsed, name, 'b');
 }
 
 // "[Supersept] La session « X » (id …) vient de terminer. …" → "Session « X » terminée"

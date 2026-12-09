@@ -2142,3 +2142,28 @@ h1, h2, h3, strong { font-weight: 500; }
 .chat-head-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
 .chat.transcript .chat-list { flex: 1; min-height: 0; overflow-y: auto; }
 .chat.transcript .msg.agent .msg-body { margin-left: 0; }
+
+/* Chat Markdown: quotes, headings, numbered and nested lists, code blocks, separators. Tokens only. */
+.msg-text .md-quote { margin: 0 0 14px; padding: 1px 0 1px 14px; border-left: 2px solid rgba(var(--fg-rgb), 0.16); color: var(--muted-foreground); }
+.msg-text .md-quote strong { color: inherit; }
+.msg-text .md-quote .md-quote { margin-top: 6px; }
+.msg-text .md-h { margin: 20px 0 8px; font-weight: 600; line-height: 1.35; color: var(--foreground); }
+.msg-text .md-h:first-child { margin-top: 0; }
+.msg-text .md-h1 { font-size: 18px; }
+.msg-text .md-h2 { font-size: 16px; }
+.msg-text .md-h3, .msg-text .md-h4, .msg-text .md-h5, .msg-text .md-h6 { font-size: 14.5px; }
+.msg-text ol { margin: 4px 0 14px; padding-left: 22px; }
+.msg-text ol > li { padding-left: 4px; }
+.msg-text ol > li::before { content: none; }
+.msg-text ol > li::marker { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.msg-text li > p { margin: 0; }
+.msg-text li > * + * { margin-top: 6px; }
+.msg-text li ul, .msg-text li ol { margin: 4px 0 0; }
+.msg-text li li::before { top: calc(0.875em - 2.5px); left: 6px; width: 5px; height: 5px; border-radius: 50%; -webkit-mask: none; mask: none; }
+.msg-text ol li li::before { content: ''; }
+.msg-text ol li ol > li::before { content: none; }
+.msg-text .md-pre { margin: 0 0 14px; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--fill-hover); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; color: var(--foreground); white-space: pre; }
+.msg-text .md-pre code { padding: 0; border-radius: 0; background: none; font-size: inherit; }
+.msg-text .md-hr { margin: 16px 0; border: 0; border-top: 1px solid var(--border); }
+.msg-text del { color: var(--muted-foreground); }
+.msg-text > :last-child, .msg-text .md-quote > :last-child, .msg-text li > :last-child { margin-bottom: 0; }
