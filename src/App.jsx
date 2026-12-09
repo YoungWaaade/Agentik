@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, wsUrl, STATUS } from './api.js';
 import Sidebar, { NAV, COFFEE_EVENT } from './components/Sidebar.jsx';
+import { shortcutFor } from './shortcuts.js';
 import WorkspaceView from './components/WorkspaceView.jsx';
 import Board from './components/Board.jsx';
 import ProjectMenu from './components/ProjectMenu.jsx';
@@ -127,19 +128,20 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (!e.metaKey && !e.ctrlKey) return;
-      const active = data.workspaces.filter((w) => !w.archived);
-      if (e.key === 'n' && !e.shiftKey) { e.preventDefault(); newWorkspace(); }
-      else if (e.key === 'k') { e.preventDefault(); setModal((m) => (m?.type === 'search' ? null : { type: 'search' })); }
-      else if (e.key === ',') { e.preventDefault(); go({ kind: 'settings' }); }
-      else if (/^[1-9]$/.test(e.key) && !e.altKey && !e.shiftKey && NAV[Number(e.key) - 1]) { e.preventDefault(); go({ kind: NAV[Number(e.key) - 1].kind }); }
-      else if (/^[1-9]$/.test(e.key) && e.altKey) {
-        const w = active[Number(e.key) - 1];
+      const s = shortcutFor(e);
+      if (!s) return;
+      if (s.type === 'new') { e.preventDefault(); newWorkspace(); }
+      else if (s.type === 'search') { e.preventDefault(); setModal((m) => (m?.type === 'search' ? null : { type: 'search' })); }
+      else if (s.type === 'settings') { e.preventDefault(); go({ kind: 'settings' }); }
+      else if (s.type === 'nav' && NAV[s.index]) { e.preventDefault(); go({ kind: NAV[s.index].kind }); }
+      else if (s.type === 'ws') {
+        const w = data.workspaces.filter((x) => !x.archived)[s.index];
         if (w) { e.preventDefault(); go({ kind: 'ws', id: w.id }); }
       }
     };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
+    // Capture phase: runs before the chat input, the terminal (xterm) or any handler that stops the event.
+    addEventListener('keydown', onKey, true);
+    return () => removeEventListener('keydown', onKey, true);
   }, [data, contextProject]);
 
   const fork = async (ws) => {
