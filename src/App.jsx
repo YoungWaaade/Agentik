@@ -170,7 +170,7 @@ export default function App() {
     main = <NewWorkspacePage key={route.id || 'new'} projects={data.projects} agents={data.agents || []} initialProjectId={route.id} go={go}
       onAddProject={() => setModal({ type: 'add-project' })} onCreated={(w) => load().then(() => go({ kind: 'ws', id: w.id }))} />;
   } else if (route.kind === 'agent' && (data.agents || []).some((a) => a.slug === route.id)) {
-    main = <AgentChat key={route.id} agent={data.agents.find((a) => a.slug === route.id)} go={go} initialConv={route.sub ? Number(route.sub) : null} />;
+    main = <AgentChat key={route.id} agent={data.agents.find((a) => a.slug === route.id)} go={go} initialConv={route.sub ? Number(route.sub) : null} convRequest={route} />;
   } else if (route.kind === 'agents') {
     main = <AgentsPage key={route.id || 'agents'} agents={data.agents || []} initial={route.id} />;
   } else if (route.kind === 'tasks') main = <TasksPage agents={data.agents || []} />;

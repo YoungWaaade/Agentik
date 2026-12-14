@@ -7,6 +7,7 @@ import AccentPicker from './AccentPicker.jsx';
 import AgentikLogo from './AgentikLogo.jsx';
 import Terminal, { sendInput, restartTerminal } from './Terminal.jsx';
 import { StatusIndicator, ProjectThumbnail, DiffStats, TrustAsk } from './ui.jsx';
+import { useDraft, clearDraft } from '../drafts.js';
 import { SpinCircle } from './TakenPill.jsx';
 
 // No settings page on the phone (and the installed app keeps its own storage): one button cycles
@@ -107,15 +108,18 @@ function Row({ ws, project, onClick }) {
 
 function WorkspaceScreen({ ws, project, go }) {
   const key = `${ws.id}:agent`;
-  const [text, setText] = useState('');
   const input = useRef(null);
+  // The reply being written is a draft of this session (kept when leaving it or reloading).
+  const [draft, setDraft] = useDraft(`ws:${ws.id}`, { editing: () => document.activeElement === input.current });
+  const text = draft.text;
+  const setText = (v) => setDraft((d) => ({ ...d, text: v }));
   const send = () => {
     const t = text.trim();
     if (!t) return;
     // Newlines become Claude Code's own "new line" (what ⇧↵ sends), then submit.
     sendInput(key, t.replace(/\n/g, '\x1b\r'));
     setTimeout(() => sendInput(key, '\r'), 60);
-    setText('');
+    clearDraft(`ws:${ws.id}`);
   };
   useEffect(() => {
     const el = input.current;
@@ -151,7 +155,9 @@ function WorkspaceScreen({ ws, project, go }) {
 function NewScreen({ projects, go, load }) {
   const [projectId, setProjectId] = useState(projects[0]?.id || null);
   const [worktree, setWorktree] = useState(true);
-  const [prompt, setPrompt] = useState('');
+  const [draft, setDraft] = useDraft('new-workspace');
+  const prompt = draft.text;
+  const setPrompt = (v) => setDraft((d) => ({ ...d, text: v }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const create = async () => {
@@ -159,6 +165,7 @@ function NewScreen({ projects, go, load }) {
     setError(null);
     try {
       const w = await api.post('/api/workspaces', { projectId, prompt: prompt.trim(), worktree: !!projectId && worktree });
+      clearDraft('new-workspace');
       await load();
       go({ kind: 'ws', id: w.id });
     } catch (e) { setError(e.message); setBusy(false); }

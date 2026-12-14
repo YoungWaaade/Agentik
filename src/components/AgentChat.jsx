@@ -12,6 +12,7 @@ import { parseBlocks } from '../markdown.js';
 import DataTable from './DataTable.jsx';
 import CsvPreview from './CsvPreview.jsx';
 import { quoteOf, plainText, truncate } from '../reply.js';
+import { useDraft, updateDraft, clearDraft, hasDraft, useDraftsVersion, focusEnd } from '../drafts.js';
 
 const ICONS = { folder: LuFolder, 'folder-plus': LuFolderPlus, play: LuPlay, layers: LuLayers, eye: LuEye, send: LuSend, archive: LuArchive, brain: LuBrain, search: LuSearch, globe: LuGlobe, tool: LuWrench, users: LuUsers, bot: LuBot, image: LuImage, clock: LuClock };
 const SUGGESTIONS = [
@@ -147,9 +148,10 @@ function ReplyMenu({ x, y, m, onReply, onClose }) {
 // Where the user left a conversation they had scrolled up in (absent = stuck to the bottom).
 const scrollPos = new Map();
 
-export default function AgentChat({ agent, go, initialConv = null }) {
+export default function AgentChat({ agent, go, initialConv = null, convRequest = null }) {
   const { list, loaded } = useConvs(agent.slug);
   const badges = useChatBadges();
+  useDraftsVersion(); // tabs mark the conversations that have a draft
   // Open conversations are tabs, in the order they were started; the others stay in the history.
   const open = list.filter((c) => c.open).sort((a, b) => a.conversation - b.conversation);
   const [active, setActive] = useState(() => {
@@ -157,9 +159,13 @@ export default function AgentChat({ agent, go, initialConv = null }) {
     return v === null ? null : Number(v);
   });
   const chat = useChat(agent.slug, active);
-  const drafts = useRef(new Map()); // conversation → unsent text
-  const [text, setText] = useState('');
-  const [images, setImages] = useState([]); // [{ path, name }]
+  const input = useRef(null);
+  // Unsent text and attachments of each conversation, kept across conversations, windows and reloads.
+  const draftId = `agent:${agent.slug}:${active ?? 'new'}`;
+  const [draft, setDraft] = useDraft(draftId, { editing: () => document.hasFocus() && document.activeElement === input.current });
+  const { text, images } = draft; // images: [{ path, name }]
+  const setText = (v) => setDraft((d) => ({ ...d, text: v }));
+  const setImages = (f) => setDraft((d) => ({ ...d, images: f(d.images) }));
   const [uploading, setUploading] = useState(false);
   const [viewing, setViewingFile] = useState(null); // attachment shown full size
   const [dragging, setDragging] = useState(false);
@@ -171,7 +177,6 @@ export default function AgentChat({ agent, go, initialConv = null }) {
   const [menu, setMenu] = useState(null); // right-click menu on a message: { x, y, m }
   const [flash, setFlash] = useState(null); // id of the quoted message highlighted after a jump
   const list_ = useRef(null);
-  const input = useRef(null);
   const fileInput = useRef(null);
 
   // Keep the selected tab valid: fall back to the last active open conversation.
@@ -184,9 +189,8 @@ export default function AgentChat({ agent, go, initialConv = null }) {
   useEffect(() => {
     if (active !== null) localStorage.setItem(lastKey(agent.slug), String(active));
     setViewing(agent.slug, active);
-    setText(drafts.current.get(active) || '');
     setReply(replies.current.get(active) || null);
-    input.current?.focus();
+    focusEnd(input.current);
   }, [agent.slug, active]);
   useEffect(() => () => setViewing(null), []);
   // A conversation opens on its last message, before the first paint: no visible scrolling. While the view
@@ -231,7 +235,6 @@ export default function AgentChat({ agent, go, initialConv = null }) {
     return () => { el.removeEventListener('scroll', onScroll); ro.disconnect(); };
   }, []);
   useEffect(() => {
-    drafts.current.set(active, text);
     const el = input.current;
     if (!el) return;
     el.style.height = 'auto';
@@ -243,13 +246,14 @@ export default function AgentChat({ agent, go, initialConv = null }) {
     if (!c.open) { await api.patch(`/api/agents/${agent.slug}/conversations/${c.conversation}`, { open: true }); await loadConvs(agent.slug); }
     setActive(c.conversation);
   };
-  // #/agent/<slug>/<n> (History): open that conversation as a tab, then drop it from the address.
+  // #/agent/<slug>/<n> (History): open that conversation as a tab, then drop it from the address. convRequest is
+  // new on every address change, so asking again for the same conversation (after switching tabs) still works.
   useEffect(() => {
     if (!loaded || initialConv == null) return;
     const c = list.find((x) => x.conversation === initialConv);
     if (c) select(c);
     history.replaceState(null, '', `#/agent/${agent.slug}`);
-  }, [loaded, initialConv]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, initialConv, convRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const newConv = async () => {
     const r = await api.post(`/api/agents/${agent.slug}/conversations`);
     await loadConvs(agent.slug);
@@ -297,7 +301,9 @@ export default function AgentChat({ agent, go, initialConv = null }) {
     setUploading(true);
     setError(null);
     try {
-      for (const f of imgs) { const a = await uploadFile(f); setImages((l) => [...l, a]); }
+      // An upload that ends after a switch still lands in the conversation it was dropped on.
+      const target = draftId;
+      for (const f of imgs) { const a = await uploadFile(f); updateDraft(target, (d) => ({ ...d, images: [...d.images, a] })); }
     } catch (e) { setError(e.message); }
     setUploading(false);
     input.current?.focus();
@@ -331,14 +337,14 @@ export default function AgentChat({ agent, go, initialConv = null }) {
     if (!v && !images.length) return;
     const imgs = images;
     const q = reply;
-    setText('');
-    setImages([]);
+    const sentFrom = draftId;
+    clearDraft(sentFrom);
     cancelReply();
     setError(null);
     try {
       const r = await api.post(`/api/agents/${agent.slug}/chat`, { text: v, conversation: active, images: imgs, replyTo: q?.id ?? null });
       if (r.conversation !== active) { await loadConvs(agent.slug); setActive(r.conversation); }
-    } catch (e) { setError(e.message); setText(v); setImages(imgs); quote(q); }
+    } catch (e) { setError(e.message); updateDraft(sentFrom, { text: v, images: imgs }); quote(q); }
   };
 
   const messages = chat?.messages || [];
@@ -402,13 +408,14 @@ export default function AgentChat({ agent, go, initialConv = null }) {
             {open.map((c) => {
               const busy = badges.busyConv(agent.slug, c.conversation);
               const unreadN = badges.unreadConv(agent.slug, c.conversation);
+              const drafted = c.conversation !== active && hasDraft(`agent:${agent.slug}:${c.conversation}`);
               return (
                 <div className="tab-cell" key={c.conversation}>
                   <div className={`tab ${c.conversation === active ? 'active' : ''}`} onClick={() => setActive(c.conversation)} onDoubleClick={() => setRenaming({ conversation: c.conversation, where: 'tab' })}
                     onContextMenu={(e) => { e.preventDefault(); setRenaming({ conversation: c.conversation, where: 'tab' }); }}
-                    title={`${convTitle(c)}\nDouble-clic ou clic droit pour renommer`}>
+                    title={`${convTitle(c)}${drafted ? ' · Brouillon' : ''}\nDouble-clic ou clic droit pour renommer`}>
                     <div className="tab-title">
-                      {busy ? <LuLoaderCircle size={12} className="spin chat-tab-busy" /> : <LuMessageSquare size={12} />}
+                      {busy ? <LuLoaderCircle size={12} className="spin chat-tab-busy" /> : drafted ? <LuPencil size={12} className="chat-tab-draft" aria-label="Brouillon" /> : <LuMessageSquare size={12} />}
                       {renameField(c, 'tab', 'chat-tab-rename') || <span className="tab-label fade-r">{convTitle(c)}</span>}
                       {unreadN > 0 && <span className="chat-tab-unread">{unreadN}</span>}
                     </div>

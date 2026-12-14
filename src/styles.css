@@ -2167,3 +2167,4 @@ h1, h2, h3, strong { font-weight: 500; }
 .msg-text .md-hr { margin: 16px 0; border: 0; border-top: 1px solid var(--border); }
 .msg-text del { color: var(--muted-foreground); }
 .msg-text > :last-child, .msg-text .md-quote > :last-child, .msg-text li > :last-child { margin-bottom: 0; }
+.chat-tab-draft { flex: none; color: var(--muted-foreground); }

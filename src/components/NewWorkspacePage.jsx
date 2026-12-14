@@ -4,6 +4,7 @@ import { HiChevronUpDown, HiOutlineComputerDesktop } from 'react-icons/hi2';
 import { GoIssueOpened, GoGitBranch, GoGlobe } from 'react-icons/go';
 import { VscFolderOpened } from 'react-icons/vsc';
 import { api, ago } from '../api.js';
+import { useDraft, updateDraft, clearDraft, focusEnd } from '../drafts.js';
 import { ProjectThumbnail } from './ui.jsx';
 import BotAvatar from './BotAvatar.jsx';
 import AgentikLogo from './AgentikLogo.jsx';
@@ -54,19 +55,24 @@ export default function NewWorkspacePage({ projects, agents = [], initialProject
     const last = localStorage.getItem('nws-project');
     return last === '' ? '' : projects.some((p) => p.id === last) ? last : projects[0]?.id ?? '';
   });
-  const [prompt, setPrompt] = useState('');
+  // The prompt and its attachments are a draft: kept when leaving the page, across windows and reloads.
+  const editorRef = useRef(null);
+  const [draft, setDraft] = useDraft('new-workspace', { editing: () => document.hasFocus() && document.activeElement === editorRef.current });
+  const prompt = draft.text;
+  const setPrompt = (v) => setDraft((d) => ({ ...d, text: v }));
   const [model, setModel] = useState(() => localStorage.getItem('nws-model') || '');
   const [effort, setEffort] = useState(() => localStorage.getItem('nws-effort') || '');
   const [mode, setMode] = useState(() => localStorage.getItem('nws-mode') || 'worktree');
   const [branches, setBranches] = useState(null);
   const [base, setBase] = useState('');
-  const [attachments, setAttachments] = useState([]);
+  const attachments = draft.images;
+  const setAttachments = (v) => setDraft((d) => ({ ...d, images: typeof v === 'function' ? v(d.images) : v }));
   const [links, setLinks] = useState([]); // { kind: 'issue'|'pr', number, title, body?, headRefName? }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [ph, setPh] = useState(0);
   const [open, toggle, close] = useToggle();
-  const editor = useRef(null);
+  const editor = editorRef;
   const fileInput = useRef(null);
   const project = projects.find((p) => p.id === projectId) || null;
   // Projects may arrive after the first render: pick the remembered/first one then.
@@ -80,7 +86,7 @@ export default function NewWorkspacePage({ projects, agents = [], initialProject
   const isRepo = !!branches?.length;
 
   useEffect(() => { const t = setInterval(() => setPh((n) => (n + 1) % PLACEHOLDERS.length), 5000); return () => clearInterval(t); }, []);
-  useEffect(() => { editor.current?.focus(); }, []);
+  useEffect(() => { focusEnd(editor.current); }, []);
   useEffect(() => { if (projects.length) localStorage.setItem('nws-project', projectId); }, [projectId, projects.length]);
   useEffect(() => localStorage.setItem('nws-model', model), [model]);
   useEffect(() => localStorage.setItem('nws-effort', effort), [effort]);
@@ -123,7 +129,7 @@ export default function NewWorkspacePage({ projects, agents = [], initialProject
         model, effort,
         agent: agent?.slug || null,
       });
-      setPrompt('');
+      clearDraft('new-workspace');
       onCreated(w);
     } catch (e) {
       setError(e.message);
@@ -142,7 +148,7 @@ export default function NewWorkspacePage({ projects, agents = [], initialProject
       if (f.size > 10 * 1024 * 1024) { setError(`${f.name} dépasse 10 Mo`); continue; }
       const res = await fetch(`/api/attachments?name=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
       const a = await res.json();
-      setAttachments((list) => [...list, a]);
+      updateDraft('new-workspace', (d) => ({ ...d, images: [...d.images, a] }));
     }
   };
   const [dragging, setDragging] = useState(false);
