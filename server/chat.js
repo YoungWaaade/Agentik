@@ -16,6 +16,8 @@ import { isRAS } from '../src/ras.js';
 import { quoteOf, replyPrefix, truncate } from '../src/reply.js';
 import { delimiterName } from '../src/csv.js';
 import { publicMeta } from './csv-attach.js';
+import { keyedQueue } from './queue.js';
+import { titleDue, titlePrompt, sanitizeTitle, TITLE_ARGS } from './titles.js';
 
 const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cli.mjs');
 // Each conversation runs on its own, so several can work in parallel. Keyed by "agent:conversation".
@@ -31,11 +33,11 @@ export function initChat(c) { ctx = c; }
 
 const now = () => Date.now();
 const getConv = (agent, n) => db.prepare('SELECT * FROM agent_convs WHERE agent = ? AND conversation = ?').get(agent, n);
-function createConv(agent, { manager = null, managerConv = null, title = null } = {}) {
+function createConv(agent, { manager = null, managerConv = null, title = null, titleSource = title ? 'system' : null } = {}) {
   const n = 1 + (db.prepare(`SELECT MAX(n) AS n FROM (SELECT MAX(conversation) AS n FROM agent_convs WHERE agent = ?
     UNION ALL SELECT MAX(conversation) FROM chat_messages WHERE agent = ?)`).get(agent, agent)?.n ?? -1);
-  db.prepare('INSERT INTO agent_convs (agent, conversation, session_id, manager, manager_conv, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(agent, n, crypto.randomUUID(), manager, managerConv, title, now(), now());
+  db.prepare('INSERT INTO agent_convs (agent, conversation, session_id, manager, manager_conv, title, title_source, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(agent, n, crypto.randomUUID(), manager, managerConv, title, titleSource, now(), now());
   ctx.broadcast({ type: 'chat-convs', agent });
   return n;
 }
@@ -199,7 +201,8 @@ export function updateConversation(agent, conv, { open, title } = {}) {
   const name = title === undefined ? undefined : String(title ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (name === '') throw new Error('nom de conversation vide');
   if (open !== undefined) db.prepare('UPDATE agent_convs SET open = ? WHERE agent = ? AND conversation = ?').run(open ? 1 : 0, agent, conv);
-  if (name !== undefined) db.prepare('UPDATE agent_convs SET title = ? WHERE agent = ? AND conversation = ?').run(name, agent, conv);
+  // A name given by the user is never replaced by an automatic title.
+  if (name !== undefined) db.prepare("UPDATE agent_convs SET title = ?, title_source = 'user' WHERE agent = ? AND conversation = ?").run(name, agent, conv);
   ctx.broadcast({ type: 'chat-convs', agent });
 }
 
@@ -627,8 +630,60 @@ function runNext(agent, conv) {
     const m = usage && relay.measure(usage);
     if (m) db.prepare('UPDATE agent_convs SET context_tokens = ?, context_window = ? WHERE agent = ? AND conversation = ?').run(m.tokens, m.window, agent, conv);
     // Checked once the turn is over, never in the middle of one.
+    if (!shuttingDown && code === 0) maybeTitle(agent, conv);
     if (!shuttingDown && code === 0 && !firstAfterRelay && (m?.over || (compacted && relay.config().enabled))) return relayConv(agent, conv, m, 'auto-compact');
     setBusy(agent, conv, false);
     runNext(agent, conv);
   });
 }
+
+// Automatic titles (titles.js): after a turn, when due, Haiku names the conversation. One call at a time
+// (no bursts of spawns on a managed Mac), 60 s at most; any failure just leaves the title as it was.
+const TITLE_TIMEOUT = 60 * 1000;
+const countMessages = (agent, conv) => db.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE agent = ? AND conversation = ? AND role IN ('user', 'assistant')").get(agent, conv).n;
+export function titleState(agent, conv) {
+  const c = getConv(agent, conv);
+  return c && { source: c.title_source ?? null, title: c.title ?? null, count: countMessages(agent, conv), titledAt: c.title_count ?? null };
+}
+export function maybeTitle(agent, conv) {
+  const st = titleState(agent, conv);
+  if (st && titleDue(st)) titleQueue.push(key(agent, conv));
+}
+function askTitle(prompt) {
+  return new Promise((resolve) => {
+    let out = '';
+    let child;
+    try {
+      child = spawn(ctx.claude, TITLE_ARGS, { cwd: HUB_DIR, env: ctx.env(), stdio: ['pipe', 'pipe', 'ignore'] });
+    } catch { resolve(null); return; }
+    const timer = setTimeout(() => child.kill('SIGTERM'), TITLE_TIMEOUT);
+    child.on('error', () => { clearTimeout(timer); resolve(null); });
+    child.stdout.on('data', (d) => { out += d; if (out.length > 4000) child.kill('SIGTERM'); });
+    child.on('close', (code) => { clearTimeout(timer); resolve(code === 0 ? out : null); });
+    child.stdin.on('error', () => {});
+    child.stdin.end(prompt);
+  });
+}
+// Stores a generated title unless the user (or the system) named the conversation meanwhile. Returns true if
+// the title changed. title null (the call failed): only the count moves, so it is tried again EVERY messages later.
+export function applyAutoTitle(agent, conv, title, count) {
+  const before = getConv(agent, conv);
+  if (!before || before.title_source === 'user' || before.title_source === 'system' || (before.title && !before.title_source)) return false;
+  const next = title || before.title;
+  const r = db.prepare("UPDATE agent_convs SET title = ?, title_source = CASE WHEN ? IS NULL THEN title_source ELSE 'auto' END, title_count = ? WHERE agent = ? AND conversation = ? AND (title_source IS NULL OR title_source = 'auto')")
+    .run(next, title, count, agent, conv);
+  const changed = r.changes > 0 && !!title && title !== before.title;
+  if (changed) ctx.broadcast({ type: 'chat-convs', agent });
+  return changed;
+}
+async function runTitle(k) {
+  const i = k.lastIndexOf(':');
+  const agent = k.slice(0, i);
+  const conv = Number(k.slice(i + 1));
+  const st = titleState(agent, conv);
+  if (!st || !titleDue(st)) return;
+  const msgs = db.prepare("SELECT role, text FROM chat_messages WHERE agent = ? AND conversation = ? AND role IN ('user', 'assistant') ORDER BY id").all(agent, conv);
+  const raw = await askTitle(titlePrompt(msgs, st.source === 'auto' ? st.title : null));
+  applyAutoTitle(agent, conv, sanitizeTitle(raw), st.count);
+}
+const titleQueue = keyedQueue(runTitle, 1);

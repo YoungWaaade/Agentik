@@ -125,12 +125,15 @@ export default function App() {
   const current = route.kind === 'ws' ? follow(route.id) : null;
   const contextProject = current?.project_id || null;
   const newWorkspace = (projectId) => go({ kind: 'new', id: projectId === null ? 'none' : projectId ?? contextProject ?? undefined });
+  // « Nouveau » / ⌘N: in an agent chat, a new conversation with that agent (AgentChat listens); elsewhere a new workspace.
+  const inAgentChat = route.kind === 'agent' && (data.agents || []).some((a) => a.slug === route.id);
+  const newHere = () => (inAgentChat ? dispatchEvent(new CustomEvent('agentik:new-conversation')) : newWorkspace());
 
   useEffect(() => {
     const onKey = (e) => {
       const s = shortcutFor(e);
       if (!s) return;
-      if (s.type === 'new') { e.preventDefault(); newWorkspace(); }
+      if (s.type === 'new') { e.preventDefault(); if (!e.repeat) newHere(); }
       else if (s.type === 'search') { e.preventDefault(); setModal((m) => (m?.type === 'search' ? null : { type: 'search' })); }
       else if (s.type === 'settings') { e.preventDefault(); go({ kind: 'settings' }); }
       else if (s.type === 'nav' && NAV[s.index]) { e.preventDefault(); go({ kind: NAV[s.index].kind }); }
@@ -142,7 +145,7 @@ export default function App() {
     // Capture phase: runs before the chat input, the terminal (xterm) or any handler that stops the event.
     addEventListener('keydown', onKey, true);
     return () => removeEventListener('keydown', onKey, true);
-  }, [data, contextProject]);
+  }, [data, contextProject, inAgentChat]);
 
   const fork = async (ws) => {
     try {
@@ -190,6 +193,8 @@ export default function App() {
         me={me}
         connected={connected}
         onNew={newWorkspace}
+        onNewHere={newHere}
+        newLabel={inAgentChat ? 'Nouvelle conversation' : 'Nouveau'}
         onNewSession={() => newWorkspace(null)}
         onAddProject={(tab) => setModal({ type: 'add-project', tab })}
         onSearch={() => setModal({ type: 'search' })}

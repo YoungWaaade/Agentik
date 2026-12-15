@@ -53,7 +53,7 @@ const persisted = (key, init) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? init; } catch { return init; }
 };
 
-export default function Sidebar({ data, route, go, connected, me, onNew, onNewSession, onAddProject, onSearch, onCloseWorkspace, onContextMenu, onProjectMenu, renamingId, setRenamingId }) {
+export default function Sidebar({ data, route, go, connected, me, onNew, onNewHere = onNew, newLabel = 'Nouveau', onNewSession, onAddProject, onSearch, onCloseWorkspace, onContextMenu, onProjectMenu, renamingId, setRenamingId }) {
   const [width, setWidth] = useState(() => persisted('sb-width', DEFAULT_WIDTH));
   const [collapsed, setCollapsed] = useState(() => persisted('sb-collapsed', false));
   const [closedProjects, setClosedProjects] = useState(() => persisted('sb-closed-projects', {}));
@@ -181,7 +181,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
               <AgentikLogo size={20} className="sb-rail-logo-mark" />
               <LuPanelLeftOpen size={16} strokeWidth={1.5} className="sb-rail-logo-open" />
             </button>
-            <button className="sb-rail-btn" title="Nouveau (⌘N)" onClick={() => onNew()}><LuSquarePen size={16} strokeWidth={1.5} /></button>
+            <button className="sb-rail-btn" title={`${newLabel} (⌘N)`} onClick={() => onNewHere()}><LuSquarePen size={16} strokeWidth={1.5} /></button>
             {NAV.map(({ kind, label, Icon }, i) => (
               <button key={kind} className={`sb-rail-btn ${route.kind === kind ? 'active' : ''}`} title={`${label} (⌘${i + 1})`} onClick={() => go({ kind })}><Icon size={16} strokeWidth={1.5} /></button>
             ))}
@@ -210,7 +210,7 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
       <div className="sb-inner">
         <div className="sb-header">
           <div className="sb-toprow">
-            <SpaceMenu onNew={() => onNew()} onSearch={onSearch} onAddProject={onAddProject} onSettings={() => go({ kind: 'settings' })} onCollapse={() => setCollapsed(true)} />
+            <SpaceMenu newLabel={newLabel} onNew={() => onNewHere()} onSearch={onSearch} onAddProject={onAddProject} onSettings={() => go({ kind: 'settings' })} onCollapse={() => setCollapsed(true)} />
             <div className="sb-navctl">
               <button className="sb-iconbtn size-7" title="Retour" onClick={() => history.back()}><LuArrowLeft size={15} strokeWidth={1.5} /></button>
               <button className="sb-iconbtn size-7" title="Suivant" onClick={() => history.forward()}><LuArrowRight size={15} strokeWidth={1.5} /></button>
@@ -221,9 +221,9 @@ export default function Sidebar({ data, route, go, connected, me, onNew, onNewSe
           </div>
 
           <nav className="sb-navlist">
-            <button className="sb-nav" onClick={() => onNew()}>
+            <button className="sb-nav" onClick={() => onNewHere()}>
               <LuSquarePen className="sb-nav-icon" size={16} />
-              <span className="sb-nav-label">Nouveau</span>
+              <span className="sb-nav-label">{newLabel}</span>
               <kbd className="sb-kbd">⌘N</kbd>
             </button>
             {NAV.map(({ kind, label, Icon }, i) => (
@@ -448,7 +448,7 @@ function WorkspaceRow({ ws, project, active, shortcut, onClick, onClose, onConte
 }
 
 // Top of the sidebar, like a workspace switcher: the app, and a menu of real actions.
-function SpaceMenu({ onNew, onSearch, onAddProject, onSettings, onCollapse }) {
+function SpaceMenu({ newLabel, onNew, onSearch, onAddProject, onSettings, onCollapse }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -467,7 +467,7 @@ function SpaceMenu({ onNew, onSearch, onAddProject, onSettings, onCollapse }) {
       </button>
       {open && (
         <div className="popover sb-space-menu">
-          <button className="popover-item" onClick={pick(onNew)}><LuSquarePen size={15} /><span className="sb-space-menu-label">Nouveau</span><kbd>⌘N</kbd></button>
+          <button className="popover-item" onClick={pick(onNew)}><LuSquarePen size={15} /><span className="sb-space-menu-label">{newLabel}</span><kbd>⌘N</kbd></button>
           <button className="popover-item" onClick={pick(onSearch)}><LuSearch size={15} /><span className="sb-space-menu-label">Rechercher</span><kbd>⌘K</kbd></button>
           <button className="popover-item" onClick={pick(() => onAddProject('folder'))}><LuFolderPlus size={15} /><span className="sb-space-menu-label">Ajouter un projet</span></button>
           <div className="popover-sep" />
