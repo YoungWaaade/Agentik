@@ -208,7 +208,7 @@ export default function App() {
       {modal?.type === 'add-project' && (
         <AddProject tab={modal.tab} linkProject={modal.linkProject} onClose={() => setModal(null)} onAdded={() => { setModal(null); load(); }} />
       )}
-      {modal?.type === 'search' && <CommandPalette data={data} projectsById={projectsById} go={go} onClose={() => setModal(null)} onNew={() => newWorkspace()} />}
+      {modal?.type === 'search' && <CommandPalette data={data} projectsById={projectsById} go={go} onClose={() => setModal(null)} onNew={newHere} newLabel={inAgentChat ? 'Nouvelle conversation' : null} onNewWorkspace={() => newWorkspace()} />}
       {projectMenu && <ProjectMenu {...projectMenu} go={go} onNew={newWorkspace} onLinkGitHub={(p) => setModal({ type: 'add-project', linkProject: p })} onClose={() => setProjectMenu(null)} />}
       {!!toasts.length && (
         <div className="toasts">
