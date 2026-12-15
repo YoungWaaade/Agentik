@@ -22,3 +22,20 @@ export function shortcutFor(e) {
   if (k === ',') return { type: 'settings' };
   return null;
 }
+
+// Agent chat tabs: ⌥⌘← / ⌥⌘→ (Ctrl+Alt elsewhere) and ⌃Tab / ⌃⇧Tab → -1 | 1, else 0. Arrows are read from
+// e.code. ⌃Tab mostly reaches the page in an installed app window only (a browser tab keeps it).
+export function tabStep(e, isMac) {
+  const arrow = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0;
+  if (arrow && e.altKey && !e.shiftKey && (isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) return arrow;
+  if (e.code === 'Tab' && e.ctrlKey && !e.metaKey && !e.altKey) return e.shiftKey ? -1 : 1;
+  return 0;
+}
+
+// The tab next to `active` in `ids`, going round at both ends.
+export function stepTab(ids, active, step) {
+  if (!ids.length) return null;
+  const i = ids.indexOf(active);
+  if (i < 0) return ids[0];
+  return ids[(i + step + ids.length) % ids.length];
+}

@@ -190,6 +190,11 @@ addColumn('agent_convs', 'context_tokens', 'INTEGER');
 addColumn('agent_convs', 'context_window', 'INTEGER');
 // Handoff summary given to the conversation's next Claude session (chats keep their number across relays).
 addColumn('agent_convs', 'handoff', 'TEXT');
+// Conversation titles: who set it ('auto' = generated, see titles.js; 'user' = renamed; 'system' = « Mission de X »)
+// and the message count when it was last generated. Titles from before the column count as the user's.
+addColumn('agent_convs', 'title_source', 'TEXT');
+addColumn('agent_convs', 'title_count', 'INTEGER');
+db.prepare("UPDATE agent_convs SET title_source = 'user' WHERE title IS NOT NULL AND title_source IS NULL").run();
 db.exec(`CREATE TABLE IF NOT EXISTS relays (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   kind TEXT NOT NULL,

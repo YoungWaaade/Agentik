@@ -10,6 +10,7 @@ import { safeHref, trimUrl, isPath } from '../links.js';
 import { CSV, plainCell } from '../csv.js';
 import { parseBlocks } from '../markdown.js';
 import DataTable from './DataTable.jsx';
+import { tabStep, stepTab } from '../shortcuts.js';
 import CsvPreview from './CsvPreview.jsx';
 import { quoteOf, plainText, truncate } from '../reply.js';
 import { useDraft, updateDraft, clearDraft, hasDraft, useDraftsVersion, focusEnd } from '../drafts.js';
@@ -328,6 +329,25 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
     addEventListener('keydown', onKey, true);
     return () => removeEventListener('keydown', onKey, true);
   }, [active]);
+  // ⌥⌘← / ⌥⌘→ (and ⌃Tab / ⌃⇧Tab) go to the previous / next open conversation, from the text field too.
+  // ⌘N (App.jsx) opens a new conversation with this agent, like the + button.
+  const tabsRef = useRef(null);
+  tabsRef.current = { ids: open.map((c) => c.conversation), active, newConv };
+  useEffect(() => {
+    const onKey = (e) => {
+      const step = tabStep(e, IS_MAC);
+      if (!step) return;
+      const { ids, active: cur } = tabsRef.current;
+      if (ids.length < 2) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setActive(stepTab(ids, cur, step));
+    };
+    const onNew = () => tabsRef.current.newConv();
+    addEventListener('keydown', onKey, true);
+    addEventListener('agentik:new-conversation', onNew);
+    return () => { removeEventListener('keydown', onKey, true); removeEventListener('agentik:new-conversation', onNew); };
+  }, []);
 
   const upload = async (files) => {
     const imgs = attachableFiles(files).slice(0, 8 - images.length);

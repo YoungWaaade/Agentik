@@ -4,7 +4,9 @@ import { api, ago } from '../api.js';
 import { WorkspaceIcon, ProjectThumbnail } from './ui.jsx';
 
 // ⌘K: jump to a workspace, a project, a page, or an old Claude Code conversation.
-export default function CommandPalette({ data, projectsById, go, onClose, onNew }) {
+// newLabel: what ⌘N does here (« Nouvelle conversation » in an agent chat, where creating a workspace stays
+// available without the shortcut); null = a new workspace.
+export default function CommandPalette({ data, projectsById, go, onClose, onNew, newLabel = null, onNewWorkspace = onNew }) {
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const [history, setHistory] = useState([]);
@@ -16,7 +18,8 @@ export default function CommandPalette({ data, projectsById, go, onClose, onNew 
     const has = (s) => !t || (s || '').toLowerCase().includes(t);
     const out = [];
     const actions = [
-      { label: 'Nouvel espace de travail', icon: <LuPlus size={14} />, run: onNew, kbd: '⌘N' },
+      { label: newLabel || 'Nouvel espace de travail', icon: <LuPlus size={14} />, run: onNew, kbd: '⌘N' },
+      ...(newLabel ? [{ label: 'Nouvel espace de travail', icon: <LuLayers size={14} />, run: onNewWorkspace }] : []),
       { label: 'Espaces de travail', icon: <LuLayers size={14} />, run: () => go({ kind: 'board' }) },
       { label: 'Mémoire', icon: <LuBrain size={14} />, run: () => go({ kind: 'memory' }) },
       { label: 'Historique', icon: <LuHistory size={14} />, run: () => go({ kind: 'history' }) },
@@ -37,7 +40,7 @@ export default function CommandPalette({ data, projectsById, go, onClose, onNew 
       })));
     }
     return out;
-  }, [q, data, history]);
+  }, [q, data, history, newLabel]);
   const selectable = items.filter((i) => !i.group);
   useEffect(() => setSel(0), [q]);
   useEffect(() => { list.current?.querySelector('.cmd-item.sel')?.scrollIntoView({ block: 'nearest' }); }, [sel]);
