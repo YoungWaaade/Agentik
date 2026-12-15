@@ -13,6 +13,8 @@ import DataTable from './DataTable.jsx';
 import CsvPreview from './CsvPreview.jsx';
 import { quoteOf, plainText, truncate } from '../reply.js';
 import { useDraft, updateDraft, clearDraft, hasDraft, useDraftsVersion, focusEnd } from '../drafts.js';
+import { ComposeField, PasteChip, PasteEditor, PastedBlock } from './Composer.jsx';
+import { compose, splitPastes, foldPastes, shortUrl } from '../compose.js';
 
 const ICONS = { folder: LuFolder, 'folder-plus': LuFolderPlus, play: LuPlay, layers: LuLayers, eye: LuEye, send: LuSend, archive: LuArchive, brain: LuBrain, search: LuSearch, globe: LuGlobe, tool: LuWrench, users: LuUsers, bot: LuBot, image: LuImage, clock: LuClock };
 const SUGGESTIONS = [
@@ -21,11 +23,42 @@ const SUGGESTIONS = [
 ];
 
 const ext = (key, href, label) => <a key={key} href={href} target="_blank" rel="noopener noreferrer">{label}</a>;
+// A bare URL: long ones are shown shortened (domain + folded path), the whole address in the tooltip.
+const bareLink = (key, href, t) => { const s = shortUrl(t); return <a key={key} href={href} target="_blank" rel="noopener noreferrer" title={s !== t ? t : undefined}>{s}</a>; };
+
+// The user's own words: only links are taken from Markdown (a "*" typed stays a "*"), pasted blocks fold.
+function userLinks(text) {
+  const parts = [];
+  const re = /\[((?:\\.|[^\]\\])+)\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s<>]+/g;
+  let last = 0, m, k = 0;
+  while ((m = re.exec(text))) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    let t = m[0];
+    if (m[1]) {
+      const href = safeHref(m[2]);
+      const label = m[1].replace(/\\(.)/g, '$1');
+      parts.push(href ? <a key={k++} href={href} target="_blank" rel="noopener noreferrer" title={href}>{label}</a> : label);
+    } else {
+      t = trimUrl(t);
+      const href = safeHref(t);
+      parts.push(href ? bareLink(k++, href, t) : t);
+      re.lastIndex = m.index + t.length;
+    }
+    last = m.index + t.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+export function UserText({ text }) {
+  return splitPastes(text).map((p, i) => (p.paste != null
+    ? <PastedBlock key={i} text={p.paste} />
+    : <div key={i} className="msg-bubble">{userLinks(p.text)}</div>));
+}
 
 // Inline Markdown: **bold**, *italic*, ~~strike~~, `code`, links.
 function inline(text) {
   const parts = [];
-  const re = /(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\*[^*]+\*|https?:\/\/[^\s<>]+)/g;
+  const re = /(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[(?:\\.|[^\]\\])+\]\([^)]+\)|\*[^*]+\*|https?:\/\/[^\s<>]+)/g;
   let last = 0, m, k = 0;
   while ((m = re.exec(text))) {
     if (m.index > last) parts.push(text.slice(last, m.index));
@@ -34,7 +67,8 @@ function inline(text) {
     else if (t.startsWith('~~')) parts.push(<del key={k++}>{t.slice(2, -2)}</del>);
     else if (t.startsWith('`')) parts.push(<code key={k++}>{t.slice(1, -1)}</code>);
     else if (t.startsWith('[')) {
-      const [, label, raw] = /\[([^\]]+)\]\(([^)]+)\)/.exec(t);
+      const [, esc, raw] = /\[((?:\\.|[^\]\\])+)\]\(([^)]+)\)/.exec(t);
+      const label = esc.replace(/\\(.)/g, '$1');
       const href = safeHref(raw);
       // Local files can't be opened from the page: show the path, not a dead link.
       if (href) parts.push(ext(k++, href, label));
@@ -43,7 +77,7 @@ function inline(text) {
     } else if (t.startsWith('http')) {
       t = trimUrl(t);
       const href = safeHref(t);
-      parts.push(href ? ext(k++, href, t) : t);
+      parts.push(href ? bareLink(k++, href, t) : t);
       re.lastIndex = m.index + t.length; // the trimmed punctuation goes back to the text
     } else parts.push(<em key={k++}>{t.slice(1, -1)}</em>);
     last = m.index + t.length;
@@ -88,7 +122,7 @@ function systemLabel(text) {
   return m[2] === 'vient de terminer' ? `Session « ${m[1]} » terminée` : `Session « ${m[1]} » attend une réponse`;
 }
 
-const convTitle = (c) => c.title || (c.first ? c.first.replace(/\s+/g, ' ').slice(0, 60) : 'Nouvelle conversation');
+const convTitle = (c) => c.title || (c.first ? foldPastes(c.first).replace(/\s+/g, ' ').slice(0, 60) : 'Nouvelle conversation');
 const lastKey = (slug) => `supersept.conv.${slug}`;
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -124,7 +158,7 @@ function RenameField({ initial, onSave, onCancel, className = '' }) {
 const quotable = (m) => (m.role === 'user' || m.role === 'assistant') && m.id && m.text?.trim();
 const quoteAuthor = (q) => (q.role === 'user' && !q.from ? 'Toi' : q.author);
 // One line for the eye: list bullets and line breaks go.
-const oneLine = (t) => plainText(t).replace(/^\s*([-*•]|\d+\.)\s+/gm, '').replace(/\s+/g, ' ');
+const oneLine = (t) => plainText(foldPastes(t)).replace(/^\s*([-*•]|\d+\.)\s+/gm, '').replace(/\s+/g, ' ');
 
 function ReplyMenu({ x, y, m, onReply, onClose }) {
   const ref = useRef(null);
@@ -163,8 +197,8 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
   // Unsent text and attachments of each conversation, kept across conversations, windows and reloads.
   const draftId = `agent:${agent.slug}:${active ?? 'new'}`;
   const [draft, setDraft] = useDraft(draftId, { editing: () => document.hasFocus() && document.activeElement === input.current });
-  const { text, images } = draft; // images: [{ path, name }]
-  const setText = (v) => setDraft((d) => ({ ...d, text: v }));
+  const { text, images, pastes } = draft; // images: [{ path, name }], pastes: long pasted texts (compose.js)
+  const [editing, setEditing] = useState(null); // pasted block opened in the editor
   const setImages = (f) => setDraft((d) => ({ ...d, images: f(d.images) }));
   const [uploading, setUploading] = useState(false);
   const [viewing, setViewingFile] = useState(null); // attachment shown full size
@@ -332,8 +366,10 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
   };
   useEffect(() => () => clearTimeout(flashTimer.current), []);
 
-  const send = async (t = text) => {
-    const v = t.trim();
+  // A suggestion is sent as is; the draft goes with its links and pasted blocks.
+  const send = async (t = null) => {
+    const kept = t == null ? draft : null;
+    const v = t == null ? compose(draft) : t.trim();
     if (!v && !images.length) return;
     const imgs = images;
     const q = reply;
@@ -344,7 +380,7 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
     try {
       const r = await api.post(`/api/agents/${agent.slug}/chat`, { text: v, conversation: active, images: imgs, replyTo: q?.id ?? null });
       if (r.conversation !== active) { await loadConvs(agent.slug); setActive(r.conversation); }
-    } catch (e) { setError(e.message); updateDraft(sentFrom, { text: v, images: imgs }); quote(q); }
+    } catch (e) { setError(e.message); updateDraft(sentFrom, kept || { text: v, images: imgs }); quote(q); }
   };
 
   const messages = chat?.messages || [];
@@ -473,8 +509,11 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
                 <button className="iconbtn size-6 chat-reply-close" title="Annuler la réponse (Échap)" aria-label="Annuler la réponse" onClick={cancelReply}><LuX size={13} /></button>
               </div>
             )}
-            {(images.length > 0 || uploading) && (
+            {(images.length > 0 || pastes.length > 0 || uploading) && (
               <div className="chat-thumbs">
+                {pastes.map((p) => (
+                  <PasteChip key={p.id} paste={p} onOpen={() => setEditing(p.id)} onRemove={() => setDraft((d) => ({ ...d, pastes: d.pastes.filter((x) => x.id !== p.id) }))} />
+                ))}
                 {images.map((a) => (
                   <AttachmentChip key={a.path} file={a} onOpen={setViewingFile} onRemove={() => setImages((l) => l.filter((x) => x !== a))} />
                 ))}
@@ -482,8 +521,8 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
               </div>
             )}
             <div className="chat-input-row">
-              <textarea ref={input} rows={1} value={text} placeholder={`Écris à ${agent.label}…`} onChange={(e) => setText(e.target.value)}
-                onPaste={(e) => { if (attachableFiles(e.clipboardData.files).length) { e.preventDefault(); upload(e.clipboardData.files); } }}
+              <ComposeField inputRef={input} draft={draft} setDraft={setDraft} placeholder={`Écris à ${agent.label}…`}
+                onFiles={(files) => !!attachableFiles(files).length && (upload(files), true)}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing) return;
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
@@ -498,10 +537,10 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
               </button>
               {agent.model && <button className="chat-pill" title="Modèle de l'agent (à changer dans sa fiche)" onClick={() => go({ kind: 'agents', id: agent.slug })}><LuCpu size={13} /> {agent.model}</button>}
               <span className="flex-1" />
-              {chat?.busy && !text && !images.length ? (
+              {chat?.busy && !text && !images.length && !pastes.length ? (
                 <button className="chat-send stop" title="Arrêter" onClick={() => api.post(`/api/agents/${agent.slug}/chat/stop`, { conversation: active })}><LuSquare size={12} /></button>
               ) : (
-                <button className="chat-send" title="Envoyer (↵)" disabled={(!text.trim() && !images.length) || uploading} onClick={() => send()}><LuArrowUp size={14} /></button>
+                <button className="chat-send" title="Envoyer (↵)" disabled={(!text.trim() && !images.length && !pastes.length) || uploading} onClick={() => send()}><LuArrowUp size={14} /></button>
               )}
             </div>
           </div>
@@ -509,6 +548,10 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
         </div>
       </div>
       {menu && <ReplyMenu {...menu} onReply={startReply} onClose={() => setMenu(null)} />}
+      {editing && pastes.some((p) => p.id === editing) && (
+        <PasteEditor paste={pastes.find((p) => p.id === editing)} onClose={() => { setEditing(null); input.current?.focus(); }}
+          onSave={(v) => { setDraft((d) => ({ ...d, pastes: d.pastes.map((p) => (p.id === editing ? { ...p, text: v } : p)) })); setEditing(null); input.current?.focus(); }} />
+      )}
       {viewing && <Lightbox file={viewing} onClose={() => setViewingFile(null)} />}
       {dragging && <div className="chat-drop">Dépose ton image, ton CSV ou ton fichier Markdown pour l'envoyer à {agent.label}</div>}
     </div>
@@ -570,7 +613,7 @@ function Message({ m, agent, took, go, onOpen, onReply, onMenu, onJump, flash })
           </div>
         )}
         {m.meta?.images?.filter((i) => CSV.test(i.name || '')).map((i) => <CsvPreview key={i.path} file={i} />)}
-        {m.text && <div className="msg-bubble">{m.text}</div>}
+        {m.text && <UserText text={m.text} />}
       </div>
     );
   }

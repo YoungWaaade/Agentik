@@ -32,7 +32,7 @@ test('attachments are kept with the text; flushDrafts writes pending drafts righ
   D.updateDraft('agent:git:4', (d) => ({ ...d, images: [...d.images, img] }));
   D.updateDraft('agent:git:4', (d) => ({ ...d, text: 'regarde ça' }));
   D.flushDrafts();
-  assert.deepEqual(JSON.parse(raw('agent:git:4')), { text: 'regarde ça', images: [img], at: JSON.parse(raw('agent:git:4')).at });
+  assert.deepEqual(JSON.parse(raw('agent:git:4')), { text: 'regarde ça', images: [img], links: [], pastes: [], at: JSON.parse(raw('agent:git:4')).at });
 });
 
 test('sending clears the draft at once; an empty draft leaves nothing in storage', async () => {

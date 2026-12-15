@@ -8,6 +8,8 @@ import AgentikLogo from './AgentikLogo.jsx';
 import Terminal, { sendInput, restartTerminal } from './Terminal.jsx';
 import { StatusIndicator, ProjectThumbnail, DiffStats, TrustAsk } from './ui.jsx';
 import { useDraft, clearDraft } from '../drafts.js';
+import { ComposeField } from './Composer.jsx';
+import { compose } from '../compose.js';
 import { SpinCircle } from './TakenPill.jsx';
 
 // No settings page on the phone (and the installed app keeps its own storage): one button cycles
@@ -112,9 +114,8 @@ function WorkspaceScreen({ ws, project, go }) {
   // The reply being written is a draft of this session (kept when leaving it or reloading).
   const [draft, setDraft] = useDraft(`ws:${ws.id}`, { editing: () => document.activeElement === input.current });
   const text = draft.text;
-  const setText = (v) => setDraft((d) => ({ ...d, text: v }));
   const send = () => {
-    const t = text.trim();
+    const t = compose(draft); // words linked on the phone go as [mot](url)
     if (!t) return;
     // Newlines become Claude Code's own "new line" (what ⇧↵ sends), then submit.
     sendInput(key, t.replace(/\n/g, '\x1b\r'));
@@ -145,7 +146,7 @@ function WorkspaceScreen({ ws, project, go }) {
         ))}
       </div>
       <div className="m-composer">
-        <textarea ref={input} rows={1} value={text} placeholder="Répondre à Claude…" onChange={(e) => setText(e.target.value)} />
+        <ComposeField inputRef={input} draft={draft} setDraft={setDraft} placeholder="Répondre à Claude…" foldPastes={false} />
         <button className="m-send" disabled={!text.trim()} onPointerDown={(e) => e.preventDefault()} onClick={send} aria-label="Envoyer"><LuArrowUp size={18} /></button>
       </div>
     </>

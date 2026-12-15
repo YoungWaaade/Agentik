@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LuSearch, LuPlay, LuBrain, LuHistory, LuMessageSquare } from 'react-icons/lu';
 import BotAvatar from './BotAvatar.jsx';
-import { Markdown } from './AgentChat.jsx';
+import { Markdown, UserText } from './AgentChat.jsx';
 import { api, ago } from '../api.js';
 import { ProjectThumbnail } from './ui.jsx';
 import { UsageSection } from './UsagePage.jsx';
@@ -129,7 +129,7 @@ export function TranscriptPage({ sessionId, projects, go }) {
         <div className="chat-column">
           {t?.truncated > 0 && <div className="msg-system">{t.truncated} messages plus anciens non affichés</div>}
           {t?.messages.map((m, i) => (m.role === 'user'
-            ? <div key={i} className="msg user"><div className="msg-bubble">{m.text}</div></div>
+            ? <div key={i} className="msg user"><UserText text={m.text} /></div>
             : <div key={i} className="msg agent"><div className="msg-body"><div className="msg-text"><Markdown text={m.text} name={`conversation-${sessionId.slice(0, 8)}`} /></div></div></div>))}
           {t?.partial && <div className="msg-system">Fil complet disponible après le prochain redémarrage d'Agentik</div>}
           {t && !t.partial && !t.messages.length && <p className="empty-note">Cette conversation ne contient aucun message texte.</p>}

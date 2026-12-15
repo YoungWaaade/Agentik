@@ -1,6 +1,7 @@
 // Unsent drafts, one per conversation: agent chat ("agent:<slug>:<conv>"), session reply on the phone
-// ("ws:<id>"), new workspace ("new-workspace"). A draft is { text, images }, images being attachments
-// already uploaded ({ path, name, … }), so they are still there after a reload.
+// ("ws:<id>"), new workspace ("new-workspace"). A draft is { text, images, links, pastes }: images are attachments
+// already uploaded ({ path, name, … }), so they are still there after a reload; links ({ start, end, url }) and
+// long pasted texts ({ id, text }) come from compose.js.
 // The latest value is kept in memory at once and written to localStorage after a short pause (and right
 // away when the page is hidden or closed); other windows get it through the "storage" event.
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,15 +9,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 const PREFIX = 'agentik-draft:';
 const DELAY = 300;
 const MAX_AGE = 30 * 24 * 3600 * 1000; // a draft left alone for a month is dropped
-export const EMPTY = Object.freeze({ text: '', images: [] });
+export const EMPTY = Object.freeze({ text: '', images: [], links: [], pastes: [] });
 
 const mem = new Map(); // id → latest draft, written or not yet
 const timers = new Map(); // id → pending write
 const listeners = new Set(); // (id, draft, remote) => void
 
 const store = () => { try { return globalThis.localStorage || null; } catch { return null; } };
-export const isEmpty = (d) => !d || (!String(d.text || '').trim() && !(d.images || []).length);
-const norm = (d) => ({ text: typeof d?.text === 'string' ? d.text : '', images: Array.isArray(d?.images) ? d.images : [] });
+export const isEmpty = (d) => !d || (!String(d.text || '').trim() && !(d.images || []).length && !(d.pastes || []).length);
+const list = (v) => (Array.isArray(v) ? v : []);
+const norm = (d) => ({ text: typeof d?.text === 'string' ? d.text : '', images: list(d?.images), links: list(d?.links), pastes: list(d?.pastes) });
 
 function parse(raw) {
   if (!raw) return EMPTY;

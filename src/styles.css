@@ -2168,3 +2168,47 @@ h1, h2, h3, strong { font-weight: 500; }
 .msg-text del { color: var(--muted-foreground); }
 .msg-text > :last-child, .msg-text .md-quote > :last-child, .msg-text li > :last-child { margin-bottom: 0; }
 .chat-tab-draft { flex: none; color: var(--muted-foreground); }
+
+/* Writing field: links on words (transparent layer over the textarea, clicks go through), URL box, pasted blocks */
+.compose-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.compose-field textarea { position: relative; z-index: 1; display: block; width: 100%; scrollbar-gutter: stable; }
+.compose-layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; scrollbar-gutter: stable; white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; color: transparent; pointer-events: none; }
+.compose-link { border-radius: 3px; background: rgba(var(--primary-rgb), 0.12); text-decoration: underline; text-decoration-color: var(--primary); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.compose-link.current { background: rgba(var(--primary-rgb), 0.2); }
+.compose-link.pending { background: rgba(var(--fg-rgb), 0.12); text-decoration: none; }
+.compose-pop { position: absolute; left: -6px; bottom: calc(100% + 10px); z-index: 5; display: flex; align-items: center; gap: 4px; max-width: min(460px, 100%); padding: 4px 4px 4px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--popover); box-shadow: var(--shadow-popover); font-size: var(--text-sm); }
+.compose-pop .muted-icon { flex: none; color: var(--muted-foreground); }
+.link-bar-url { min-width: 0; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--primary); text-decoration: none; }
+.link-bar-url:hover { text-decoration: underline; }
+.link-box { width: 380px; }
+.link-box input { flex: 1; min-width: 0; height: 26px; border: 0; background: none; outline: none; font-size: var(--text-sm); color: var(--foreground); }
+.link-box input::placeholder { color: var(--muted-foreground); }
+.link-box-ok { height: 26px; }
+@media (prefers-reduced-motion: no-preference) { .compose-pop { animation: fadeIn 120ms var(--ease); } }
+
+.paste-chip { position: relative; display: inline-flex; flex: none; max-width: 260px; min-width: 0; border-radius: 10px; background: var(--fill-hover); box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.06); }
+.paste-chip-body { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 12px 6px 9px; border-radius: inherit; text-align: left; color: var(--foreground); }
+.paste-chip-body:hover { background: rgba(var(--fg-rgb), 0.05); }
+.paste-chip-icon { flex: none; color: var(--muted-foreground); }
+.paste-chip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.paste-chip-title { font-size: var(--text-xs); font-weight: 500; }
+.paste-chip-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); color: var(--muted-foreground); }
+.paste-chip:hover .att-remove, .paste-chip .att-remove:focus-visible { opacity: 1; }
+.paste-modal { display: flex; flex-direction: column; width: 720px; }
+.paste-edit { flex: 1; min-height: 46vh; margin: var(--space-4) var(--space-5) 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--fill-hover); outline: none; resize: vertical; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; color: var(--foreground); }
+.paste-edit:focus { border-color: var(--ring); }
+.paste-modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: var(--space-4) var(--space-5) var(--space-5); }
+
+.pasted-block { max-width: 78%; min-width: 0; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px rgba(var(--fg-rgb), 0.06); overflow: hidden; }
+.pasted-block.open { width: 78%; }
+.pasted-head { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; padding: 8px 14px 8px 10px; font-size: var(--text-sm); color: var(--muted-foreground); text-align: left; }
+.pasted-head:hover { color: var(--foreground); }
+.pasted-chevron { flex: none; }
+.pasted-head svg { flex: none; }
+.pasted-title { flex: none; color: var(--foreground); font-weight: 500; }
+.pasted-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pasted-block.open .pasted-chevron { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) { .pasted-chevron { transition: transform var(--dur) var(--ease); } }
+.pasted-body { max-height: 420px; margin: 0; padding: 4px 14px 12px; overflow: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; color: var(--foreground); white-space: pre-wrap; word-break: break-word; }
+.msg-bubble a { color: var(--primary); text-decoration: none; }
+.msg-bubble a:hover { text-decoration: underline; }
