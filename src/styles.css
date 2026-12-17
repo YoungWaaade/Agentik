@@ -465,8 +465,9 @@ input, select, textarea { font: inherit; color: var(--foreground); }
 .tabbar { display: flex; height: 40px; min-width: 0; flex: none; align-items: stretch; background: var(--tabbar-bg); }
 .tabbar-scroll { display: flex; flex: 1; min-width: 0; align-items: stretch; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .tabbar-scroll::-webkit-scrollbar { display: none; }
-.tabbar-inner { position: relative; display: flex; height: 100%; flex: 1; align-items: stretch; }
-.tab-cell { height: 100%; width: 160px; flex: none; display: flex; flex-direction: column; justify-content: flex-end; border-bottom: 1px solid var(--border); }
+.tabbar-inner { position: relative; display: flex; height: 100%; flex: 1 0 0; align-items: stretch; --tab-w: 160px; --tab-min: 152px; min-width: calc(var(--tabs, 0) * var(--tab-min) + 48px); }
+/* Like Chrome: tabs shrink to fit the window, but never below --tab-min (≈ 12 readable chars); past that the bar scrolls. */
+.tab-cell { height: 100%; flex: 0 1 var(--tab-w); min-width: var(--tab-min); display: flex; flex-direction: column; justify-content: flex-end; border-bottom: 1px solid var(--border); }
 .tab-cell:has(.tab.active) { border-bottom-color: transparent; }
 .tab { position: relative; display: flex; height: 36px; width: 100%; align-items: center; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: rgba(var(--muted-fg-rgb), 0.7); cursor: pointer; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
 .tab:hover { background: rgba(var(--muted-rgb), 0.2); color: var(--muted-foreground); }
@@ -481,6 +482,19 @@ input, select, textarea { font: inherit; color: var(--foreground); }
 .tab-add { justify-content: center; margin-left: 6px; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--card); color: var(--muted-foreground); transition: all 150ms var(--ease); }
 .tab-add:hover { background: var(--surface-hover-2); color: var(--foreground); }
 .tab-add-menu { left: 6px; right: auto !important; width: 224px; }
+.tab-switcher-btn { justify-content: center; width: 24px; height: 24px; border-radius: 8px; color: var(--muted-foreground); transition: all 150ms var(--ease); }
+.tab-switcher-btn:hover, .tab-switcher-btn.open { background: var(--fill-hover); color: var(--foreground); }
+.tab-switcher-menu { top: calc(100% + 6px); right: 0; width: 300px; max-height: min(420px, 70vh); padding: 0; overflow: hidden; }
+.tab-switcher-search { display: flex; flex: none; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); }
+.tab-switcher-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--foreground); font-size: 13px; }
+.tab-switcher-search input::placeholder { color: var(--muted-foreground); }
+.tab-switcher-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; display: flex; flex-direction: column; }
+.tab-switcher-item { flex: none; min-width: 0; }
+.tab-switcher-item:hover:not(:disabled) { background: transparent; }
+.tab-switcher-item.selected, .tab-switcher-item.selected:hover:not(:disabled) { background: var(--fill-hover); }
+.tab-switcher-item.current { background: var(--fill-selected); font-weight: 500; }
+.tab-switcher-item.current svg { color: var(--primary); }
+.tab-switcher-empty { padding: 10px 8px; font-size: 12px; color: var(--muted-foreground); text-align: center; }
 .tab-filler { height: 100%; flex: 1; border-bottom: 1px solid var(--border); }
 .tabbar-trailing { display: flex; height: 100%; flex: none; align-items: center; padding: 0 4px; border-bottom: 1px solid var(--border); }
 .rs-toggle { justify-content: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted-foreground); transition: all 150ms var(--ease); }
@@ -1266,7 +1280,7 @@ body.resizing { user-select: none; cursor: col-resize; }
 /* agent chat: several conversations as tabs, images */
 .chat { position: relative; }
 .chat-tabs { height: 36px; }
-.chat-tabs .tab-cell { width: 190px; }
+.chat-tabs .tabbar-inner { --tab-w: 190px; }
 .chat-tabs .tab { height: 32px; }
 .chat-tabs .tab.active { height: 33px; border-color: transparent; }
 .chat-tabs .tab-add { width: 24px; height: 24px; border-color: transparent; }

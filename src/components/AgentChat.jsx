@@ -6,6 +6,7 @@ import BotAvatar from './BotAvatar.jsx';
 import { AttachmentChip, Lightbox } from './Attachments.jsx';
 import MissionStrip from './MissionStrip.jsx';
 import TakenPill from './TakenPill.jsx';
+import TabSwitcher, { useRevealActive } from './TabSwitcher.jsx';
 import { safeHref, trimUrl, isPath } from '../links.js';
 import { CSV, plainCell } from '../csv.js';
 import { parseBlocks } from '../markdown.js';
@@ -194,6 +195,8 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
     return v === null ? null : Number(v);
   });
   const chat = useChat(agent.slug, active);
+  const tabsScroll = useRef(null);
+  useRevealActive(tabsScroll, `${active}:${open.length}`);
   const input = useRef(null);
   // Unsent text and attachments of each conversation, kept across conversations, windows and reloads.
   const draftId = `agent:${agent.slug}:${active ?? 'new'}`;
@@ -459,8 +462,8 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
       </header>
 
       <div className="tabbar chat-tabs">
-        <div className="tabbar-scroll">
-          <div className="tabbar-inner">
+        <div className="tabbar-scroll" ref={tabsScroll}>
+          <div className="tabbar-inner" style={{ '--tabs': open.length }}>
             {open.map((c) => {
               const busy = badges.busyConv(agent.slug, c.conversation);
               const unreadN = badges.unreadConv(agent.slug, c.conversation);
@@ -486,6 +489,12 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
             <div className="tab-filler" />
           </div>
         </div>
+        {open.length > 1 && (
+          <div className="tabbar-trailing">
+            <TabSwitcher active={active} onPick={setActive}
+              items={open.map((c) => ({ id: c.conversation, title: convTitle(c), icon: <LuMessageSquare size={13} /> }))} />
+          </div>
+        )}
       </div>
 
       <div className="chat-list" ref={list_}>

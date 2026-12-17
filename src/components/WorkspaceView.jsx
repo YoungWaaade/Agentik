@@ -8,6 +8,7 @@ import DiffView, { FileViewer } from './DiffView.jsx';
 import RightPanel from './RightPanel.jsx';
 import { StatusIndicator, TrustAsk } from './ui.jsx';
 import BotAvatar from './BotAvatar.jsx';
+import { useRevealActive } from './TabSwitcher.jsx';
 import { AgentIcon } from './AgentsPage.jsx';
 
 // Which custom agent runs in a pane: 'agent' = the workspace's main session, 'ag-<id>' = an agent tab.
@@ -33,6 +34,8 @@ function useTabs(wsId) {
 
 export default function WorkspaceView({ ws, project, agents, go, onFork, rightOpen, setRightOpen }) {
   const [state, setState] = useTabs(ws.id);
+  const tabsScroll = useRef(null);
+  useRevealActive(tabsScroll, `${state.active}:${state.tabs.length}`);
   const [agentTabs, setAgentTabs] = useState({}); // tab id → agent slug
   const loadAgentTabs = () => api.get(`/api/workspaces/${ws.id}/agent-tabs`).then((rows) => setAgentTabs(Object.fromEntries(rows.map((r) => [r.id, r.agent]))));
   useEffect(() => { loadAgentTabs(); }, [ws.id]);
@@ -128,8 +131,8 @@ export default function WorkspaceView({ ws, project, agents, go, onFork, rightOp
     <div className="wsv">
      <div className="wsv-col">
       <div className="tabbar">
-        <div className="tabbar-scroll">
-          <div className="tabbar-inner">
+        <div className="tabbar-scroll" ref={tabsScroll}>
+          <div className="tabbar-inner" style={{ '--tabs': state.tabs.length }}>
             {state.tabs.map((tab) => (
               <div className="tab-cell" key={tab.id}>
                 <TabItem tab={tab} active={tab.id === state.active} termKey={termKey(tab.active)} onClick={() => update((s) => ({ ...s, active: tab.id }))} onClose={() => closeTab(tab)} />
