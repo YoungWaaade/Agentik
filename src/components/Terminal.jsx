@@ -184,7 +184,8 @@ export async function attachToTerminal(key, files) {
   const paths = [];
   for (const f of list) paths.push((await uploadFile(f)).path);
   const quoted = paths.map((p) => (/[^\w./-]/.test(p) ? `'${p.replace(/'/g, "'\\''")}'` : p));
-  pool.get(key)?.send({ type: 'input', data: `\x1b[200~${quoted.join(' ')} \x1b[201~` });
+  // Typed, not sent as a bracketed paste: a simulated paste makes Claude Code look at the clipboard.
+  pool.get(key)?.send({ type: 'input', data: `${quoted.join(' ')} ` });
   pool.get(key)?.term.focus();
 }
 
