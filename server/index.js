@@ -32,6 +32,7 @@ import { trustDirs } from './claude-config.js';
 import { isCsvName, saveCsvMeta, readCsvMeta, publicMeta } from './csv-attach.js';
 import { CSV_MAX } from '../src/csv.js';
 import * as guard from './guard.js';
+import { typeText, cleanTyped } from './typing.js';
 
 const PORT = Number(process.env.PORT || 4317);
 const HOST = '127.0.0.1';
@@ -1035,25 +1036,25 @@ app.post('/api/agents/:slug/chat/stop', (req, res) => { stopTurn(req.params.slug
 app.post('/api/agents/:slug/chat/reset', (req, res) => res.json({ conversation: resetChat(req.params.slug) }));
 
 // Type a message into a session's Claude (used by chat agents to answer or follow up).
-// Paste the text (bracketed paste, so Claude Code treats it as one block), then press Enter
-// separately: sent in the same burst, the Enter would be swallowed by the paste and never submit.
+// Typed like a keyboard (server/typing.js), never pasted: a simulated paste makes Claude Code look at the
+// clipboard, which the company's security tools report. One line (line breaks become spaces), then Enter
+// separately once the text is in: sent in the same burst, the Enter would not submit.
 // Claude Code refuses to send invisible characters (French non-breaking spaces before « : », zero-width
-// chars…) and asks to "review and press Enter": normalise them, and confirm if it still asks.
+// chars…) and asks to "review and press Enter": cleanTyped normalises them, and we confirm if it still asks.
 // Typed while Claude is still starting, a message is lost: those wait until the session is up.
 const booting = new Map(); // workspace id → fallback timer, while its Claude is starting
 const inbox = new Map(); // workspace id → messages waiting for the session to be up
 const BOOT_TIMEOUT = 20000;
 
 function deliver(s, text) {
-  const clean = text.replace(/\r?\n/g, ' ').replace(/[\u00a0\u202f\u2007\u2009\u200a]/g, ' ').replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
-  s.write(`\x1b[200~${clean}\x1b[201~`);
-  setTimeout(() => {
+  typeText(s, cleanTyped(text), () => setTimeout(() => {
+    if (!s.alive) return;
     const mark = s.buffer.length;
     s.write('\r');
     setTimeout(() => {
-      if (/press\s*Enter\s*to\s*send/i.test(s.buffer.slice(mark).replace(/\x1b\[[0-9;?<>]*[a-zA-Z]/g, ''))) s.write('\r');
+      if (s.alive && /press\s*Enter\s*to\s*send/i.test(s.buffer.slice(mark).replace(/\x1b\[[0-9;?<>]*[a-zA-Z]/g, ''))) s.write('\r');
     }, 1200);
-  }, 400);
+  }, 400));
 }
 
 // The session is up (SessionStart, first prompt taken, or timeout): hand it what was waiting, one by one.
@@ -1065,7 +1066,7 @@ function ready(wsId) {
   const queued = inbox.get(wsId) || [];
   if (!s?.alive || !queued.length) return;
   inbox.delete(wsId);
-  queued.forEach((t, i) => setTimeout(() => (s.alive ? deliver(s, t) : typeInto(wsId, t)), i * 2500));
+  queued.forEach((t, i) => setTimeout(() => (s.alive ? deliver(s, t) : typeInto(wsId, t)), i * 3000));
 }
 
 const typedPrompts = promptTracker(); // prompts typed by Agentik, until their UserPromptSubmit
