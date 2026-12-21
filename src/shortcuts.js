@@ -7,7 +7,7 @@ const digitOf = (code) => {
   return m ? Number(m[1]) : 0;
 };
 
-// → { type: 'new' | 'search' | 'settings' } | { type: 'nav' | 'ws', index } | null
+// → { type: 'new' | 'search' | 'settings' | 'reopen' } | { type: 'nav' | 'ws', index } | null
 export function shortcutFor(e) {
   if (!e.metaKey && !e.ctrlKey) return null;
   const n = digitOf(e.code);
@@ -16,6 +16,8 @@ export function shortcutFor(e) {
     return { type: e.altKey ? 'ws' : 'nav', index: n - 1 };
   }
   if (e.altKey) return null;
+  // ⌘⇧T (Ctrl+Shift+T): reopen the last closed tab. Physical key, like Chrome (T sits at the same place in AZERTY).
+  if (e.code === 'KeyT' && e.shiftKey) return { type: 'reopen' };
   const k = (e.key || '').toLowerCase();
   if (k === 'n' && !e.shiftKey) return { type: 'new' };
   if (k === 'k') return { type: 'search' };

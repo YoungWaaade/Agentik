@@ -7,6 +7,7 @@ import { AttachmentChip, Lightbox } from './Attachments.jsx';
 import MissionStrip from './MissionStrip.jsx';
 import TakenPill from './TakenPill.jsx';
 import TabSwitcher, { useRevealActive } from './TabSwitcher.jsx';
+import { pushClosed } from '../closedTabs.js';
 import { safeHref, trimUrl, isPath } from '../links.js';
 import { CSV, plainCell } from '../csv.js';
 import { parseBlocks } from '../markdown.js';
@@ -304,6 +305,7 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
       setActive(next ? next.conversation : null);
     }
     await api.patch(`/api/agents/${agent.slug}/conversations/${c.conversation}`, { open: false });
+    pushClosed({ kind: 'conv', agent: agent.slug, conversation: c.conversation }); // ⌘⇧T reopens it
     loadConvs(agent.slug);
   };
   const rename = async (c, title) => {

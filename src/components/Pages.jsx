@@ -233,7 +233,7 @@ export function SettingsPage({ me }) {
           </section>
           <section>
             <h2>Raccourcis</h2>
-            {[['⌘N', 'Nouvel espace de travail (dans un chat d\'agent : nouvelle conversation)'], ['⌥⌘← →', 'Conversation précédente / suivante'], ['⌘K', 'Rechercher'], ['⌘T', 'Nouveau terminal'], ['⌘D', 'Diviser le panneau'], ['⌘⌥1…9', 'Aller à l\'espace n'], ['⇧↵', 'Nouvelle ligne dans Claude']].map(([k, v]) => (
+            {[['⌘N', 'Nouvel espace de travail (dans un chat d\'agent : nouvelle conversation)'], ['⌥⌘← →', 'Conversation précédente / suivante'], ['⌘K', 'Rechercher'], ['⌘T', 'Nouveau terminal'], ['⌘⇧T', 'Rouvrir le dernier onglet fermé'], ['⌘D', 'Diviser le panneau'], ['⌘⌥1…9', 'Aller à l\'espace n'], ['⇧↵', 'Nouvelle ligne dans Claude']].map(([k, v]) => (
               <div key={k} className="settings-row"><span>{v}</span><kbd className="sb-kbd visible">{k}</kbd></div>
             ))}
           </section>

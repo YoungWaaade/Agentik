@@ -61,3 +61,12 @@ test('⌘N is still the same shortcut in an agent chat (App.jsx turns it into a 
   assert.deepEqual(shortcutFor(ev({ metaKey: true, key: 'n', code: 'KeyN' })), { type: 'new' });
   assert.equal(shortcutFor(ev({ metaKey: true, altKey: true, code: 'ArrowLeft' })), null);
 });
+
+test('⌘⇧T / Ctrl+Shift+T reopen the last closed tab, read from the physical key (AZERTY too)', () => {
+  assert.deepEqual(shortcutFor(ev({ metaKey: true, shiftKey: true, key: 'T', code: 'KeyT' })), { type: 'reopen' });
+  assert.deepEqual(shortcutFor(ev({ ctrlKey: true, shiftKey: true, key: 'T', code: 'KeyT' })), { type: 'reopen' });
+  assert.deepEqual(shortcutFor(ev({ metaKey: true, shiftKey: true, key: 't', code: 'KeyT' })), { type: 'reopen' });
+  // ⌘T stays « new terminal » (WorkspaceView), ⌥⌘⇧T is nothing
+  assert.equal(shortcutFor(ev({ metaKey: true, key: 't', code: 'KeyT' })), null);
+  assert.equal(shortcutFor(ev({ metaKey: true, altKey: true, shiftKey: true, code: 'KeyT' })), null);
+});

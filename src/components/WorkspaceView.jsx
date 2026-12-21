@@ -9,6 +9,7 @@ import RightPanel from './RightPanel.jsx';
 import { StatusIndicator, TrustAsk } from './ui.jsx';
 import BotAvatar from './BotAvatar.jsx';
 import { useRevealActive } from './TabSwitcher.jsx';
+import { pushClosed, closedAgentPanes, dropAgentTab, tabsKey } from '../closedTabs.js';
 import { AgentIcon } from './AgentsPage.jsx';
 
 // Which custom agent runs in a pane: 'agent' = the workspace's main session, 'ag-<id>' = an agent tab.
@@ -24,11 +25,20 @@ const rid = () => Math.random().toString(36).slice(2, 8);
 const DEFAULT_TABS = { tabs: [{ id: 'main', panes: ['agent'], active: 'agent' }], active: 'main' };
 
 function useTabs(wsId) {
-  const storageKey = `tabs:${wsId}`;
+  const storageKey = tabsKey(wsId);
   const [state, setState] = useState(() => {
     try { return JSON.parse(localStorage.getItem(storageKey)) || DEFAULT_TABS; } catch { return DEFAULT_TABS; }
   });
   useEffect(() => localStorage.setItem(storageKey, JSON.stringify(state)), [state, storageKey]);
+  // ⌘⇧T (closedTabs.js) puts a closed tab back into localStorage.
+  useEffect(() => {
+    const reload = (e) => {
+      if (e.detail?.ws !== wsId) return;
+      try { const v = JSON.parse(localStorage.getItem(storageKey)); if (v?.tabs) setState(v); } catch {}
+    };
+    addEventListener('agentik:tabs-changed', reload);
+    return () => removeEventListener('agentik:tabs-changed', reload);
+  }, [wsId, storageKey]);
   return [state, setState];
 }
 
@@ -83,11 +93,17 @@ export default function WorkspaceView({ ws, project, agents, go, onFork, rightOp
     setTimeout(() => sendInput(termKey('agent'), text + '\r'), ws.running ? 80 : 2500);
   };
 
-  const closePane = (tabId, pane) => {
+  // Remembers a tab for ⌘⇧T, at its place in the bar.
+  const remember = (tab) => {
+    const index = state.tabs.findIndex((t) => t.id === tab.id);
+    if (index >= 0) pushClosed({ kind: 'ws', ws: ws.id, index, tab: { id: tab.id, panes: [...tab.panes], active: tab.active } });
+  };
+  const closePane = (tabId, pane, { keepAgentTab = false } = {}) => {
     // The agent keeps running in the background when its pane is closed, like Superset.
     if (pane !== 'agent' && pane !== 'run' && isTerminal(pane)) killTerminal(termKey(pane));
-    // Closing an agent tab ends it; its conversation stays in the Claude Code history.
-    if (pane.startsWith('ag-')) api.del(`/api/workspaces/${ws.id}/agent-tabs/${pane.slice(3)}`).catch(() => {});
+    // Closing an agent tab ends it. When the whole tab goes to the ⌘⇧T stack, its row stays so a reopen resumes
+    // the conversation (closedTabs.js deletes it when the entry leaves the stack).
+    if (pane.startsWith('ag-') && !keepAgentTab) dropAgentTab(ws.id, pane);
     update((s) => {
       const tab = s.tabs.find((t) => t.id === tabId);
       tab.panes = tab.panes.filter((p) => p !== pane);
@@ -100,7 +116,15 @@ export default function WorkspaceView({ ws, project, agents, go, onFork, rightOp
       return s;
     });
   };
-  const closeTab = (tab) => [...tab.panes].forEach((p) => closePane(tab.id, p));
+  const closeTab = (tab) => { remember(tab); [...tab.panes].forEach((p) => closePane(tab.id, p, { keepAgentTab: true })); };
+  // Agent tab rows left behind (stack lost with a closed window): not shown, not waiting in this window's stack.
+  useEffect(() => {
+    api.get(`/api/workspaces/${ws.id}/agent-tabs`).then((rows) => {
+      const shown = new Set(state.tabs.flatMap((t) => t.panes));
+      const waiting = closedAgentPanes(ws.id);
+      for (const r of rows) if (!shown.has(`ag-${r.id}`) && !waiting.has(`ag-${r.id}`)) dropAgentTab(ws.id, `ag-${r.id}`);
+    }).catch(() => {});
+  }, [ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const split = (tabId) => {
     const pane = `shell-${rid()}`;
     update((s) => {
@@ -184,7 +208,7 @@ export default function WorkspaceView({ ws, project, agents, go, onFork, rightOp
             {state.tabs.map((tab) => (
               <div key={tab.id} className="tab-panel" style={{ display: tab.id === state.active ? 'flex' : 'none' }}>
                 {tab.panes.map((pane) => !isTerminal(pane) ? (
-                  <ViewerPane key={pane} ws={ws} pane={pane} tab={tab} onClose={() => closePane(tab.id, pane)} />
+                  <ViewerPane key={pane} ws={ws} pane={pane} tab={tab} onClose={() => (tab.panes.length === 1 ? closeTab(tab) : closePane(tab.id, pane))} />
                 ) : (
                   <Pane
                     key={pane}
@@ -196,7 +220,7 @@ export default function WorkspaceView({ ws, project, agents, go, onFork, rightOp
                     focused={tab.active === pane}
                     onFocus={() => setActivePane(tab.id, pane)}
                     onSplit={() => split(tab.id)}
-                    onClose={() => closePane(tab.id, pane)}
+                    onClose={() => (tab.panes.length === 1 ? closeTab(tab) : closePane(tab.id, pane))}
                     onFork={onFork}
                   />
                 ))}

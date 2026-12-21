@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, wsUrl, STATUS } from './api.js';
 import Sidebar, { NAV, COFFEE_EVENT } from './components/Sidebar.jsx';
 import { shortcutFor } from './shortcuts.js';
+import { reopenClosed } from './closedTabs.js';
 import WorkspaceView from './components/WorkspaceView.jsx';
 import Board from './components/Board.jsx';
 import ProjectMenu from './components/ProjectMenu.jsx';
@@ -133,7 +134,8 @@ export default function App() {
     const onKey = (e) => {
       const s = shortcutFor(e);
       if (!s) return;
-      if (s.type === 'new') { e.preventDefault(); if (!e.repeat) newHere(); }
+      if (s.type === 'reopen') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) reopenClosed({ workspaces: data.workspaces }); }
+      else if (s.type === 'new') { e.preventDefault(); if (!e.repeat) newHere(); }
       else if (s.type === 'search') { e.preventDefault(); setModal((m) => (m?.type === 'search' ? null : { type: 'search' })); }
       else if (s.type === 'settings') { e.preventDefault(); go({ kind: 'settings' }); }
       else if (s.type === 'nav' && NAV[s.index]) { e.preventDefault(); go({ kind: NAV[s.index].kind }); }
