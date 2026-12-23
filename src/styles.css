@@ -1212,8 +1212,11 @@ body.resizing { user-select: none; cursor: col-resize; }
 .mission.leaving { opacity: 0; }
 .mission-bot, .mission-icon { flex: none; }
 .mission-icon { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 5px; background: var(--fill-selected); color: var(--fg-80); }
-.mission-name { flex: none; font-weight: 500; color: var(--fg-80); }
-.mission-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long session name or mission ends in « … » inside the chip: the mission text gives way first, then the
+   name (never below ~4 letters); the avatar and the state always stay. */
+.mission { overflow: hidden; white-space: nowrap; }
+.mission-name { flex: 0 1 auto; min-width: 3.5em; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--fg-80); }
+.mission-text { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mission-state { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .mission.waiting .mission-state { color: var(--yellow-400); }
 .mission.done .mission-state { color: var(--emerald-500); }
