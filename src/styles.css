@@ -469,6 +469,11 @@ input, select, textarea { font: inherit; color: var(--foreground); }
 /* Like Chrome: tabs shrink to fit the window, but never below --tab-min (≈ 12 readable chars); past that the bar scrolls. */
 .tab-cell { height: 100%; flex: 0 1 var(--tab-w); min-width: var(--tab-min); display: flex; flex-direction: column; justify-content: flex-end; border-bottom: 1px solid var(--border); }
 .tab-cell:has(.tab.active) { border-bottom-color: transparent; }
+/* Dragging a tab (tabOrder.js): the dragged one fades, a bar marks where it will land. */
+.tab-cell.dragging { opacity: 0.4; }
+.tab-cell.drop-before .tab::before, .tab-cell.drop-after .tab::after { content: ''; position: absolute; top: 3px; bottom: 3px; width: 2px; border-radius: 1px; background: var(--primary); pointer-events: none; z-index: 1; }
+.tab-cell.drop-before .tab::before { left: -3px; }
+.tab-cell.drop-after .tab::after { right: -3px; }
 .tab { position: relative; display: flex; height: 36px; width: 100%; align-items: center; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: rgba(var(--muted-fg-rgb), 0.7); cursor: pointer; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
 .tab:hover { background: rgba(var(--muted-rgb), 0.2); color: var(--muted-foreground); }
 .tab.active { background: var(--background); color: var(--foreground); border-color: rgba(var(--muted-rgb), 0.6); margin-bottom: -1px; height: 37px; }

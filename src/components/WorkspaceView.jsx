@@ -10,6 +10,7 @@ import { StatusIndicator, TrustAsk } from './ui.jsx';
 import BotAvatar from './BotAvatar.jsx';
 import { useRevealActive } from './TabSwitcher.jsx';
 import { pushClosed, closedAgentPanes, dropAgentTab, tabsKey } from '../closedTabs.js';
+import { moveId, useTabDrag } from '../tabOrder.js';
 import { AgentIcon } from './AgentsPage.jsx';
 
 // Which custom agent runs in a pane: 'agent' = the workspace's main session, 'ag-<id>' = an agent tab.
@@ -46,6 +47,14 @@ export default function WorkspaceView({ ws, project, agents, go, onFork, rightOp
   const [state, setState] = useTabs(ws.id);
   const tabsScroll = useRef(null);
   useRevealActive(tabsScroll, `${state.active}:${state.tabs.length}`);
+  // Drag a tab to put it elsewhere in the bar; the order is saved with the tabs (localStorage tabs:<ws>).
+  const tabDrag = useTabDrag({
+    scrollRef: tabsScroll,
+    onMove: (id, target, after) => setState((s) => {
+      const ids = moveId(s.tabs.map((t) => t.id), id, target, after);
+      return { ...s, tabs: ids.map((x) => s.tabs.find((t) => t.id === x)) };
+    }),
+  });
   const [agentTabs, setAgentTabs] = useState({}); // tab id → agent slug
   const loadAgentTabs = () => api.get(`/api/workspaces/${ws.id}/agent-tabs`).then((rows) => setAgentTabs(Object.fromEntries(rows.map((r) => [r.id, r.agent]))));
   useEffect(() => { loadAgentTabs(); }, [ws.id]);
@@ -158,7 +167,7 @@ export default function WorkspaceView({ ws, project, agents, go, onFork, rightOp
         <div className="tabbar-scroll" ref={tabsScroll}>
           <div className="tabbar-inner" style={{ '--tabs': state.tabs.length }}>
             {state.tabs.map((tab) => (
-              <div className="tab-cell" key={tab.id}>
+              <div className={`tab-cell${tabDrag.cellClass(tab.id)}`} key={tab.id} {...tabDrag.cellProps(tab.id)}>
                 <TabItem tab={tab} active={tab.id === state.active} termKey={termKey(tab.active)} onClick={() => update((s) => ({ ...s, active: tab.id }))} onClose={() => closeTab(tab)} />
               </div>
             ))}

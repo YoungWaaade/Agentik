@@ -8,6 +8,7 @@ import MissionStrip from './MissionStrip.jsx';
 import TakenPill from './TakenPill.jsx';
 import TabSwitcher, { useRevealActive } from './TabSwitcher.jsx';
 import { pushClosed } from '../closedTabs.js';
+import { useConvOrder, sortByOrder, moveId, saveOrder, useTabDrag } from '../tabOrder.js';
 import { safeHref, trimUrl, isPath } from '../links.js';
 import { CSV, plainCell } from '../csv.js';
 import { parseBlocks } from '../markdown.js';
@@ -190,7 +191,9 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
   const badges = useChatBadges();
   useDraftsVersion(); // tabs mark the conversations that have a draft
   // Open conversations are tabs, in the order they were started; the others stay in the history.
-  const open = list.filter((c) => c.open).sort((a, b) => a.conversation - b.conversation);
+  // Open conversations are tabs: by number, unless the user dragged them into another order (tabOrder.js).
+  const convOrder = useConvOrder(agent.slug);
+  const open = sortByOrder(list.filter((c) => c.open).sort((a, b) => a.conversation - b.conversation), convOrder, (c) => c.conversation);
   const [active, setActive] = useState(() => {
     const v = localStorage.getItem(lastKey(agent.slug));
     return v === null ? null : Number(v);
@@ -198,6 +201,10 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
   const chat = useChat(agent.slug, active);
   const tabsScroll = useRef(null);
   useRevealActive(tabsScroll, `${active}:${open.length}`);
+  const tabDrag = useTabDrag({
+    scrollRef: tabsScroll,
+    onMove: (id, target, after) => saveOrder(agent.slug, moveId(open.map((c) => c.conversation), id, target, after), list.map((c) => c.conversation)),
+  });
   const input = useRef(null);
   // Unsent text and attachments of each conversation, kept across conversations, windows and reloads.
   const draftId = `agent:${agent.slug}:${active ?? 'new'}`;
@@ -471,7 +478,7 @@ export default function AgentChat({ agent, go, initialConv = null, convRequest =
               const unreadN = badges.unreadConv(agent.slug, c.conversation);
               const drafted = c.conversation !== active && hasDraft(`agent:${agent.slug}:${c.conversation}`);
               return (
-                <div className="tab-cell" key={c.conversation}>
+                <div className={`tab-cell${tabDrag.cellClass(c.conversation)}`} key={c.conversation} {...tabDrag.cellProps(c.conversation, { disabled: renaming?.conversation === c.conversation })}>
                   <div className={`tab ${c.conversation === active ? 'active' : ''}`} onClick={() => setActive(c.conversation)} onDoubleClick={() => setRenaming({ conversation: c.conversation, where: 'tab' })}
                     onContextMenu={(e) => { e.preventDefault(); setRenaming({ conversation: c.conversation, where: 'tab' }); }}
                     title={`${convTitle(c)}${drafted ? ' · Brouillon' : ''}\nDouble-clic ou clic droit pour renommer`}>
